@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Quickstep reaction trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach's stopwatch — terse, numeric, confident.
+   IDEA: a track timing board crossed with the pods themselves.
+   PICTURE: the four pods drawn in your floor layout, lighting live.
+   COLOUR and TYPE: rubber-floor charcoal or chalk white; the pod colours are the only accents; Barlow Condensed numerals.
+   LAYOUT: one column, phone first, bottom tabs, huge numbers during a drill. */
+:root{color-scheme:light dark;--fb:Barlow,"Helvetica Neue",Arial,system-ui,sans-serif;--fn:"Barlow Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+--bg:light-dark(#f3f2ee,#121416);--card:light-dark(#ffffff,#1b1e21);--ink:light-dark(#15171a,#eef0f1);
+--mute:light-dark(#5c636a,#9aa3ab);--line:light-dark(#e1dfd8,#2a2e33);--soft:light-dark(#ecebe6,#23272b);
+--go:#1fa463;--stop:#e5484d;--cue:#3b7cf6;--home:#c9ced3;--warn:#d9a400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 var(--fb);overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:var(--fn);line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:34px}h2{font-size:26px;margin:28px 0 10px}h3{font-size:20px}
+p{margin:6px 0}small,.mute{color:var(--mute)}
+.num{font-family:var(--fn);font-variant-numeric:tabular-nums;white-space:nowrap}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+header.top b{font-family:var(--fn);font-size:24px;letter-spacing:.3px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:14px;background:var(--card);cursor:pointer;color:var(--ink)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}.dot.on{background:var(--go)}.dot.bad{background:var(--stop)}.dot.wait{background:var(--warn)}
+main{max-width:760px;margin:0 auto;padding:6px 16px 30px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.hero{background:var(--go);color:#fff;border:0;padding:20px}
+.hero p,.hero small{color:#e9fff3}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
+.grid .card{margin:0;display:flex;flex-direction:column;gap:6px}
+.grid .card .btn{margin-top:auto}
+.tag{font-size:13px;border-radius:6px;padding:1px 8px;background:var(--soft);color:var(--mute);width:max-content}
+.tag.test{background:#e7f0ff;color:#1d4fb8}.tag.game{background:#fff1d6;color:#8a5a00}.tag.train{background:#ddf5e8;color:#0e6b3d}
+@media (prefers-color-scheme:dark){.tag.test{background:#1b2a47;color:#9dbcff}.tag.game{background:#3a2e14;color:#f2cd7a}.tag.train{background:#123323;color:#8fe0b6}}
+:root[data-theme=light] .tag.test{background:#e7f0ff;color:#1d4fb8}:root[data-theme=light] .tag.game{background:#fff1d6;color:#8a5a00}:root[data-theme=light] .tag.train{background:#ddf5e8;color:#0e6b3d}
+.btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:10px 18px;font:600 16px var(--fb);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.go{background:var(--go);color:#fff}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.white{background:#fff;color:#0c5a34}.btn.stop{background:var(--stop);color:#fff}.btn.sm{min-height:38px;padding:6px 12px;font-size:15px}
+.btn:disabled{opacity:.45}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cue);outline-offset:2px}
+input,select{font:16px var(--fb);border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);min-height:44px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--card);color:var(--ink);min-height:44px;font:600 15px var(--fb);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav.tabs button{flex:1;border:0;background:none;color:var(--mute);font:600 14px var(--fb);min-height:58px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat .num{font-size:34px;line-height:1}.stat small{display:block}
+.fig{position:relative;height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.bars .b{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;margin:6px 0}
+.bars .track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}.bars .fill{height:100%;background:var(--cue);border-radius:7px}
+.bars .num{text-align:right;font-size:18px}
+.list .item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.list .item:last-child{border:0}
+.slot{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.slot:last-child{border:0}
+.badge{font-family:var(--fn);font-weight:700;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--soft)}
+.log{font:13px ui-monospace,Menlo,monospace;color:var(--mute);max-height:150px;overflow:auto;white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:8px}
+.keyrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:8px;margin:6px 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:50;max-width:min(92vw,520px);font-weight:500;display:none}
+/* run overlay */
+#run{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#run.on{display:flex}
+#run .rtop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#run .big{font-family:var(--fn);font-weight:700;font-size:clamp(84px,30vw,180px);line-height:.9;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0 0;transition:color .15s}
+#run .big.hit{color:var(--go)}#run .big.miss{color:var(--stop)}
+#run .unit{text-align:center;color:var(--mute);font-size:17px;min-height:26px}
+#run .msg{text-align:center;font-size:18px;min-height:54px;margin:4px 0;font-weight:500}
+#run .rstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}
+#run .rstats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+#run .rstats .num{font-size:28px;display:block;line-height:1}
+#floor{flex:1;min-height:200px;position:relative;margin:8px 0}
+#floor svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.pod{cursor:pointer}
+.pod .lens{transition:fill .06s}
+@media (prefers-reduced-motion:reduce){#run .big,.pod .lens{transition:none}}
+.diagram{max-width:420px}
+.pb{display:inline-block;background:var(--warn);color:#201800;border-radius:6px;padding:0 8px;font-weight:600;font-size:14px}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat .num{font-size:30px}}
+</style>
+</head>
+<body>
+<header class="top"><b>Quickstep</b><button class="chip" id="podChip" type="button"><span class="dot" id="podDot"></span><span id="podTxt">No pods</span></button></header>
+
+<main>
+<!-- TRAIN -->
+<section class="view on" id="v-train">
+  <div class="card hero" id="todayCard"></div>
+  <div id="benchBanner"></div>
+  <h2>Workouts</h2>
+  <div class="grid" id="plans"></div>
+  <h2>Single drills</h2>
+  <div class="grid" id="drills"></div>
+</section>
+
+<!-- PROGRESS -->
+<section class="view" id="v-progress">
+  <h1 style="margin-top:14px">Progress</h1>
+  <div class="stats" id="pStats" style="margin-top:12px"></div>
+  <h2>Trend</h2>
+  <div class="row" id="chartChips" style="gap:8px"></div>
+  <div class="card"><div class="row between"><h3 id="chartTitle">—</h3><small id="chartNote"></small></div><div class="fig" id="chartFig"><svg id="chart"></svg></div></div>
+  <h2>Which pod is slowest?</h2>
+  <div class="card"><p class="mute" style="margin-top:0">Average reaction time at each spot, from your last five reaction tests. A slow spot usually means a slow direction or foot.</p><div class="bars" id="slotBars"></div></div>
+  <h2>Recent sessions</h2>
+  <div class="card list" id="sessList"></div>
+  <h2>Backup</h2>
+  <div class="card">
+    <p class="mute" style="margin-top:0">Your history lives only in this browser on this device. Export a backup now and then.</p>
+    <div class="row"><button class="btn sm" id="expBtn" type="button">Export backup</button><button class="btn sm ghost" id="copyBtn" type="button">Copy backup text</button><label class="btn sm ghost" style="margin:0;display:inline-flex;align-items:center">Import<input type="file" id="impFile" accept="application/json,.json" hidden></label></div>
+    <a id="dlLink" hidden></a>
+  </div>
+</section>
+
+<!-- PODS -->
+<section class="view" id="v-pods">
+  <h1 style="margin-top:14px">Pods</h1>
+  <div class="seg" id="modeSeg" style="margin-top:12px"><button data-m="ble" type="button">BlazePods</button><button data-m="sim" type="button">On-screen practice</button></div>
+  <div class="card" id="bleCard">
+    <div id="envCheck" class="mute"></div>
+    <div id="slotList"></div>
+    <div class="row" style="margin-top:10px"><button class="btn go" id="connectBtn" type="button">Connect a pod</button><button class="btn ghost" id="posBtn" type="button">Set positions</button><button class="btn ghost" id="discBtn" type="button">Disconnect all</button></div>
+    <div id="wizard" class="msg" style="font-weight:600;margin-top:10px"></div>
+    <details style="margin-top:8px"><summary>Pod not showing up?</summary><p class="mute">Close the official BlazePod app completely (pods talk to one device at a time). Wake the pod by pressing it. If the list is still empty, try showing every Bluetooth device.</p><button class="btn sm ghost" id="allBtn" type="button">Show all Bluetooth devices</button></details>
+  </div>
+  <div class="card" id="simCard"><p style="margin:0">Practice mode draws four pads on screen. Tap them with a finger to try every drill without the pods.</p></div>
+  <div class="card">
+    <details id="keysBox"><summary>Pod keys (needed on iPhone)</summary>
+      <p>Each pod unlocks with a code it broadcasts. iPhone browsers can't read that code, so you save each pod's code here once.</p>
+      <ol>
+        <li>Install the free <b>nRF Connect for Mobile</b> app (Nordic Semiconductor) from the App Store.</li>
+        <li>Close the BlazePod app. Wake one pod and open the <b>Scanner</b> tab in nRF Connect.</li>
+        <li>Find the device named <b>BlazePod</b> and tap the row (not Connect) to expand it.</li>
+        <li>Copy the <b>Manufacturer Data</b> value. It looks like <span class="num">0x09D7 0x5A01DEADBEEF</span>. Any format works, because only the last 10 characters are used.</li>
+        <li>Paste it below with a label (for example "Pod A") and stick a matching label on the pod.</li>
+      </ol>
+      <div id="keyList"></div>
+      <div class="keyrow"><input id="kLabel" placeholder="Label" aria-label="Key label"><input id="kHex" placeholder="Manufacturer data" aria-label="Manufacturer data" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn sm" id="kAdd" type="button">Add</button></div>
+      <p class="mute">The first time a pod connects with a saved code, the app holds the connection for about 12 seconds to confirm the code is right. Pods drop a wrong code within about 10 seconds. After that it remembers which code goes with which pod.</p>
+    </details>
+  </div>
+  <div class="card"><details><summary>Connection log</summary><div class="log" id="log"></div></details></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-settings">
+  <h1 style="margin-top:14px">Setup</h1>
+  <div class="card">
+    <h3>Floor layout</h3>
+    <p class="mute">Sized for a 15 × 5 ft space. Pods sit on the floor; you start on the ✕ and tap pods with your feet.</p>
+    <div class="seg" id="layoutSeg"><button data-l="arc" type="button">Arc</button><button data-l="box" type="button">Box</button><button data-l="line" type="button">Line</button></div>
+    <div class="diagram" id="layoutPic"></div>
+    <p id="layoutTxt"></p>
+    <label for="homeSel">Home pod (Home Base drill)</label><select id="homeSel"></select>
+  </div>
+  <div class="card">
+    <h3>Sound and feel</h3>
+    <div class="row between"><span>Beeps</span><input type="checkbox" id="sSound" style="width:26px;height:26px"></div>
+    <div class="row between"><span>Voice cues</span><input type="checkbox" id="sVoice" style="width:26px;height:26px"></div>
+    <label for="sBright">Pod brightness <span class="num" id="brVal"></span></label><input type="range" id="sBright" min="20" max="100" step="5" style="width:100%">
+  </div>
+  <div class="card">
+    <h3>Quick Feet intervals</h3>
+    <div class="row"><div><label for="qRounds">Rounds</label><input type="number" id="qRounds" min="1" max="12" style="width:90px"></div><div><label for="qWork">Work (s)</label><input type="number" id="qWork" min="5" max="60" style="width:90px"></div><div><label for="qRest">Rest (s)</label><input type="number" id="qRest" min="10" max="180" style="width:90px"></div></div>
+    <p class="mute">For fast-twitch work, keep efforts short (10–20 s) with rest two to three times longer, so every rep is near full speed.</p>
+  </div>
+  <div class="card"><h3>Before you start</h3><p>Warm up for 3 minutes (easy skips, side shuffles). On the iPhone, set Auto-Lock to Never while training, because Bluetooth drops if the screen locks. Wear shoes with good grip, and stop if anything hurts.</p></div>
+</section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-v="train" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Train</button>
+  <button data-v="progress" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 19h18M5 15l4-5 4 3 6-8"/></svg>Progress</button>
+  <button data-v="pods" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="7" cy="9" rx="4" ry="3"/><ellipse cx="17" cy="9" rx="4" ry="3"/><ellipse cx="7" cy="17" rx="4" ry="3"/><ellipse cx="17" cy="17" rx="4" ry="3"/></svg>Pods</button>
+  <button data-v="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Setup</button>
+</nav>
+
+<!-- RUN OVERLAY -->
+<section id="run" aria-live="polite">
+  <div class="rtop"><div><h3 id="rName">—</h3><small id="rRound"></small></div><button class="btn stop sm" id="stopBtn" type="button">Stop</button></div>
+  <div class="big" id="rBig">—</div>
+  <div class="unit" id="rUnit"></div>
+  <div class="msg" id="rMsg"></div>
+  <div class="rstats" id="rStats"></div>
+  <div id="floor"><svg id="floorSvg"></svg></div>
+  <div id="rFoot" class="row" style="justify-content:center"></div>
+</section>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ================= utilities ================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const now=()=>performance.now();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=(a,b)=>a+Math.random()*(b-a);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const Q=new URLSearchParams(location.search);
+const BOT=Q.has('bot'), TS=Q.has('fast')?0.1:1;
+const fmtDate=d=>new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+function toast(t,ms=3200){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms);}
+function log(...a){const l=$('#log');const line=new Date().toLocaleTimeString()+'  '+a.join(' ');l.textContent=(line+'\n'+l.textContent).slice(0,6000);console.log(...a);}
+const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+function parseHex(s){const c=String(s).replace(/0x/gi,'').replace(/[^0-9a-f]/gi,'');if(c.length%2)return null;const o=[];for(let i=0;i<c.length;i+=2)o.push(parseInt(c.slice(i,i+2),16));return o.length>=5?Uint8Array.from(o):null;}
+
+/* ================= storage ================= */
+const KEY='quickstep.v1';
+const DEF={sessions:[],keys:[],devMap:{},settings:{sound:true,voice:true,layout:'arc',home:0,bright:100,qRounds:5,qWork:20,qRest:40},mode:'sim'};
+let DB=(()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.sessions)return {...DEF,...d,settings:{...DEF.settings,...(d.settings||{})}};}catch(e){}return structuredClone(DEF);})();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){toast('Could not save — storage unavailable');}}
+const S=()=>DB.settings;
+
+/* ================= BlazePod protocol ================= */
+const UUID={uartS:'6e400001-b5a3-f393-e0a9-e50e24dcca9e',uartRx:'6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+ colS:'50c97bfa-4cb8-4c84-b745-0e58a0280cd6',col:'50c912a2-4cb8-4c84-b745-0e58a0280cd6',
+ tapS:'50c928bd-4cb8-4c84-b745-0e58a0280cd6',tap:'50c9727e-4cb8-4c84-b745-0e58a0280cd6'};
+const CID=0x09D7;
+// Auth: "sea" + modified CRC-32 (poly 0xEDB88321 + offset%50) of the last 4 mfr bytes, then a Jenkins-style mix.
+function authPayload(mfr){
+  const t=mfr.slice(-5), off=t[0], poly=(0xEDB88321+(off%50))>>>0; let c=0xFFFFFFFF;
+  for(let i=1;i<5;i++){c=(c^t[i])>>>0;for(let j=0;j<8;j++)c=(c&1)?((c>>>1)^poly)>>>0:(c>>>1);}
+  c=(c^0xFFFFFFFF)>>>0; c=(c+(c<<3))>>>0; c=(c^(c>>>11))>>>0; c=(c+(c<<15))>>>0;
+  return Uint8Array.from([0x73,0x65,0x61,c&255,(c>>>8)&255,(c>>>16)&255,(c>>>24)&255]);
+}
+window.__authPayload=authPayload;
+const COL={go:[0,255,0],stop:[255,0,0],cue:[0,60,255],home:[255,255,255],dim:[40,40,40],off:[0,0,0],yellow:[255,170,0]};
+const CSS={go:'#1fa463',stop:'#e5484d',cue:'#3b7cf6',home:'#e8ecef',dim:'#7b8288',yellow:'#f2b705'};
+const colorName=c=>Object.keys(COL).find(k=>COL[k]===c);
+function wire(c,ot){const k=S().bright/100;const [r,g,b]=c.map(v=>Math.round(v*k));return ot?Uint8Array.from([g,b,r,1]):Uint8Array.from([g,b,r]);}
+
+/* ================= pods ================= */
+let slots=[null,null,null,null]; let tapHook=null;
+class BlePod{
+  constructor(dev){this.dev=dev;this.id=dev.id;this.name=dev.name||'BlazePod';this.q=Promise.resolve();this.connected=false;this.sim=false;
+    dev.addEventListener('gattserverdisconnected',()=>{const was=this.connected;this.connected=false;this.onDisc&&this.onDisc();if(was){log('disconnected',this.name);renderPods();toast(`${this.label()} disconnected`);}});}
+  label(){const k=DB.keys.find(k=>k.id===DB.devMap[this.id]);return k?k.label:this.name;}
+  async open(){const s=await this.dev.gatt.connect();this.rx=await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx);
+    this.colC=await (await s.getPrimaryService(UUID.colS)).getCharacteristic(UUID.col);this.tapC=await (await s.getPrimaryService(UUID.tapS)).getCharacteristic(UUID.tap);}
+  async auth(mfr){const p=authPayload(mfr);log('auth',this.name,hex(p));if(this.rx.writeValueWithResponse)await this.rx.writeValueWithResponse(p);else await this.rx.writeValue(p);}
+  async listen(){if(this._lis&&this._lisC)this._lisC.removeEventListener('characteristicvaluechanged',this._lis);this._lis=e=>{const v=e.target.value;if(!v||v.byteLength<1)return;const st=v.getUint8(0),ms=v.byteLength>=5?v.getUint32(1,true):0;routeTap(this,st,ms);};this._lisC=this.tapC;this.tapC.addEventListener('characteristicvaluechanged',this._lis);await this.tapC.startNotifications();this.connected=true;}
+  color(c,ot=false){const b=wire(c,ot),ch=this.colC;if(!ch||!this.connected)return Promise.resolve();
+    this.q=this.q.then(()=>ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(b):(ch.writeValueWithResponse?ch.writeValueWithResponse(b):ch.writeValue(b))).catch(e=>log('write err',e.message));return this.q;}
+  disconnect(){try{this.dev.gatt.disconnect();}catch(e){}}
+}
+class SimPod{
+  constructor(i){this.id='sim'+i;this.name='Pad '+(i+1);this.connected=true;this.sim=true;this.c=COL.off;this.ot=false;this.litAt=0;this.tok=0;}
+  label(){return this.name;}
+  color(c,ot=false){this.c=c;this.ot=ot;this.tok++;const lit=c.some(v=>v>0);this.litAt=lit?now():0;if(BOT&&lit)this.bot(this.tok);return Promise.resolve();}
+  bot(tok){const c=this.c;if(c===COL.dim)return;let p=0.92,n=1;if(c===COL.stop)p=0.12;if(c===COL.cue&&RUN&&RUN.drill==='color')n=2;if(c===COL.cue&&RUN&&RUN.drill==='memory')return;
+    if(Math.random()>p)return;const d=R(230,620);for(let i=0;i<n;i++)setTimeout(()=>{if(this.tok===tok||i>0)this.tap();},d+i*260);}
+  tap(){const lit=this.c.some(v=>v>0);const st=lit?(this.ot?0x25:0x21):0;const ms=lit?Math.round(now()-this.litAt):0;if(lit&&this.ot){this.c=COL.off;}routeTap(this,st,ms);}
+}
+function routeTap(pod,st,ms){const slot=slots.indexOf(pod);if(tapHook){tapHook(pod,st,ms);return;}if(slot<0)return;onTapEvent(mkEv(slot,st,ms));}
+const active=()=>slots.map((p,i)=>p&&p.connected?i:-1).filter(i=>i>=0);
+const podCount=()=>active().length;
+
+/* ---- BLE connect ---- */
+const hasBT=()=>!!(navigator.bluetooth&&navigator.bluetooth.requestDevice);
+const hasAds=()=>typeof (window.BluetoothDevice&&BluetoothDevice.prototype.watchAdvertisements)==='function';
+async function requestDev(all){
+  const optionalServices=[UUID.uartS,UUID.colS,UUID.tapS];
+  if(all)return navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices,optionalManufacturerData:[CID]});
+  try{return await navigator.bluetooth.requestDevice({filters:[{manufacturerData:[{companyIdentifier:CID}]},{namePrefix:'BlazePod'},{namePrefix:'Blazepod'}],optionalServices,optionalManufacturerData:[CID]});}
+  catch(e){if(e.name==='NotFoundError'||e.name==='SecurityError')throw e;log('mfr filter unsupported ('+e.name+'), using name filter');return navigator.bluetooth.requestDevice({filters:[{namePrefix:'BlazePod'},{namePrefix:'Blazepod'}],optionalServices});}
+}
+function readAd(dev,ms){return new Promise(res=>{if(!dev.watchAdvertisements)return res(null);let done=false;const ac=new AbortController();
+  const fin=v=>{if(done)return;done=true;dev.removeEventListener('advertisementreceived',on);try{ac.abort();}catch(e){}res(v);};
+  const on=ev=>{let v=ev.manufacturerData&&ev.manufacturerData.get(CID);if(!v&&ev.manufacturerData)for(const x of ev.manufacturerData.values())if(x.byteLength>=5)v=x;if(v&&v.byteLength>=5)fin(new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice());};
+  dev.addEventListener('advertisementreceived',on);dev.watchAdvertisements({signal:ac.signal}).catch(e=>{log('ads unavailable:',e.message);fin(null);});setTimeout(()=>fin(null),ms);});}
+function holdCheck(pod,ms){return new Promise(res=>{const t=setTimeout(()=>{pod.onDisc=null;res(true);},ms);pod.onDisc=()=>{clearTimeout(t);pod.onDisc=null;res(false);};});}
+let busy=false;
+async function connectFlow(all){
+  if(!hasBT()){toast('This browser has no Bluetooth access. On iPhone use Bluefy; on a Mac use Chrome.',6000);return;}
+  if(busy)return;busy=true;setWiz('Choose a pod in the list…');
+  try{const dev=await requestDev(all);await connectDevice(dev);}catch(e){log('connect failed:',e.name,e.message);if(e.name!=='NotFoundError')toast('Connect failed: '+e.message,5000);}
+  finally{busy=false;setWiz('');renderPods();}
+}
+async function connectDevice(dev,existing){
+  const pod=existing||new BlePod(dev);
+  if(!existing&&slots.some(p=>p&&p.id===dev.id&&p.connected)){toast('That pod is already connected');return;}
+  setWiz('Reading pod…');
+  const mfr=await readAd(dev,4000);
+  if(mfr){
+    log('ad data',hex(mfr));let k=DB.keys.find(k=>hex(parseHex(k.hex).slice(-5))===hex(mfr.slice(-5)));
+    if(!k){k={id:'k'+Date.now(),label:'Auto '+(DB.keys.length+1),hex:hex(mfr),ok:true};DB.keys.push(k);}
+    DB.devMap[dev.id]=k.id;k.ok=true;save();
+    setWiz('Unlocking…');await pod.open();await pod.auth(mfr);
+  }else{
+    const used=new Set(slots.filter(p=>p&&p.connected&&p!==pod).map(p=>DB.devMap[p.id]));
+    const known=DB.keys.find(k=>k.id===DB.devMap[dev.id]);
+    const cands=[...(known?[known]:[]),...DB.keys.filter(k=>k!==known&&!used.has(k.id))];
+    if(!cands.length){$('#keysBox').open=true;throw new Error('No saved pod keys. Add your pods’ codes under “Pod keys” first.');}
+    let ok=false;
+    for(const k of cands){
+      setWiz(`Unlocking with “${k.label}”…`);
+      if(!dev.gatt.connected)await pod.open();
+      await pod.auth(parseHex(k.hex));
+      if(known===k&&k.ok){ok=true;break;}
+      setWiz(`Confirming “${k.label}” — hold on, about 12 s…`);
+      if(await holdCheck(pod,12000)){DB.devMap[dev.id]=k.id;k.ok=true;save();ok=true;break;}
+      log('key rejected',k.label);
+    }
+    if(!ok)throw new Error('None of the saved keys unlocked this pod. Check its code in nRF Connect.');
+  }
+  await pod.listen();
+  if(!existing){const i=slots.findIndex(p=>!p||!p.connected);slots[i<0?0:i]=pod;}
+  log('connected',pod.label());
+  for(let i=0;i<2;i++){await pod.color(COL.go);await wait(180);await pod.color(COL.off);await wait(150);}
+  toast(`${pod.label()} connected`);
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function setWiz(t){$('#wizard').textContent=t;}
+function setMode(m){
+  if(RUN)return;DB.mode=m;save();
+  slots.forEach(p=>p&&!p.sim&&p.disconnect());
+  slots=m==='sim'?[0,1,2,3].map(i=>new SimPod(i)):[null,null,null,null];
+  renderPods();
+}
+
+/* ================= layouts ================= */
+const LAYOUTS={
+ arc:{name:'Arc',txt:'Stand on the ✕ facing the pods. They sit in a shallow arc about 3 ft away: reach-and-tap without travel. Best for pure reaction.',
+  start:[7.5,4.3],pts:[[4.4,2.9],[6.3,1.6],[8.7,1.6],[10.6,2.9]],labels:['Far left','Left','Right','Far right']},
+ box:{name:'Box',txt:'A 3½ ft square with you in the middle. Taps go forward, back and sideways. Best for quick feet in every direction.',
+  start:[7.5,2.5],pts:[[5.75,0.75],[9.25,0.75],[5.75,4.25],[9.25,4.25]],labels:['Front left','Front right','Back left','Back right']},
+ line:{name:'Line',txt:'Four pods in a row along the long wall, about 3½ ft apart. Shuffle side to side. Adds lateral speed and stopping.',
+  start:[7.5,3.9],pts:[[2.25,1.3],[5.75,1.3],[9.25,1.3],[12.75,1.3]],labels:['Far left','Left','Right','Far right']}};
+const L=()=>LAYOUTS[S().layout]||LAYOUTS.arc;
+const floorH=W=>W/3+64;
+function floorSVG(lay,litFn,interactive,W=600){
+  const P=32,H=W/3;const sx=W/15,sy=H/5;const Y=y=>P+y*sy;
+  const pods=lay.pts.map(([x,y],i)=>{const c=litFn?litFn(i):null;const conn=slots[i]&&slots[i].connected;
+    return `<g class="pod" data-i="${i}" ${interactive?'role="button" tabindex="0"':''} aria-label="${esc(lay.labels[i])}">
+    <ellipse cx="${x*sx}" cy="${Y(y)+7}" rx="${0.62*sx}" ry="${0.34*sx}" fill="rgba(0,0,0,.18)"/>
+    <circle cx="${x*sx}" cy="${Y(y)}" r="${0.6*sx}" fill="${conn?'#2b3035':'#4a5056'}" stroke="${conn?'#596169':'#777'}" stroke-width="2" ${conn?'':'stroke-dasharray="4 4"'}/>
+    <circle class="lens" cx="${x*sx}" cy="${Y(y)}" r="${0.45*sx}" fill="${c?CSS[c]:'#3a4046'}"/>
+    <circle cx="${x*sx-0.15*sx}" cy="${Y(y)-0.18*sx}" r="${0.12*sx}" fill="rgba(255,255,255,.22)"/>
+    <text x="${x*sx}" y="${y<2.5?Y(y)-0.6*sx-8:Y(y)+0.6*sx+Math.max(15,0.34*sx)+4}" text-anchor="middle" font-size="${Math.max(15,0.34*sx)}" fill="currentColor" font-family="Barlow, Arial, sans-serif">${i+1} · ${esc(lay.labels[i])}</text></g>`;}).join('');
+  const [stx,sty]=lay.start;
+  return `<rect x="1" y="1" width="${W-2}" height="${H+2*P-2}" rx="10" fill="none" stroke="var(--line)" stroke-width="2"/>
+  <text x="10" y="${H+2*P-10}" font-size="12" fill="var(--mute)" font-family="Barlow, Arial, sans-serif">15 × 5 ft</text>
+  <g stroke="var(--mute)" stroke-width="3" stroke-linecap="round"><line x1="${stx*sx-9}" y1="${Y(sty)-9}" x2="${stx*sx+9}" y2="${Y(sty)+9}"/><line x1="${stx*sx+9}" y1="${Y(sty)-9}" x2="${stx*sx-9}" y2="${Y(sty)+9}"/></g>${pods}`;
+}
+
+/* ================= run engine ================= */
+let RUN=null,W=null,TQ=[];const LIT={};
+class Stop extends Error{}
+function mkEv(slot,st,ms){const L0=st!==0?LIT[slot]:null;const t=now();let rt=null;
+  if(L0){rt=(ms>0&&ms<30000)?ms:t-L0.t;if(L0.ot){delete LIT[slot];}}
+  setTimeout(drawFloor,0);return {slot,st,ms,t,lit:L0,rt:rt==null?null:Math.round(rt)};}
+function onTapEvent(ev){if(!RUN)return;if(W)W(ev);else TQ.push(ev);}
+function stopCbs(f){RUN.cbs.add(f);return ()=>RUN.cbs.delete(f);}
+function sleep(ms){return new Promise((res,rej)=>{if(!RUN||RUN.stopped)return rej(new Stop());let un;const t=setTimeout(()=>{un();res();},ms);un=stopCbs(()=>{clearTimeout(t);rej(new Stop());});});}
+function nextTap(ms){if(!RUN||RUN.stopped)return Promise.reject(new Stop());if(TQ.length)return Promise.resolve(TQ.shift());
+  return new Promise((res,rej)=>{let un;const t=setTimeout(()=>{W=null;un();res(null);},Math.max(0,ms));un=stopCbs(()=>{clearTimeout(t);W=null;rej(new Stop());});W=ev=>{clearTimeout(t);un();W=null;res(ev);};});}
+async function collect(ms){const end=now()+ms,got=[];for(;;){const left=end-now();if(left<=0)break;const ev=await nextTap(left);if(ev)got.push(ev);}return got;}
+const flush=()=>{TQ.length=0;};
+async function light(slot,c,ot=false){const p=slots[slot];if(!p)return;LIT[slot]={c,t:now(),ot};drawFloor();await p.color(c,ot);if(LIT[slot])LIT[slot].t=now();}
+function off(slot){delete LIT[slot];drawFloor();const p=slots[slot];return p?p.color(COL.off):Promise.resolve();}
+async function offAll(){await Promise.all([0,1,2,3].map(off));}
+async function flashAll(c,ms){const a=active();await Promise.all(a.map(s=>light(s,c)));await sleep(ms);await Promise.all(a.map(off));}
+const pickSlot=(not)=>{const a=active();const c=a.filter(x=>x!==not&&!(Array.isArray(not)&&not.includes(x)));return rnd(c.length?c:a);};
+async function waitHit(slot,ms){const end=now()+ms;let wrong=0;for(;;){const left=end-now();if(left<=0)return {ev:null,wrong};const ev=await nextTap(left);if(!ev)return {ev:null,wrong};if(ev.slot===slot&&ev.lit)return {ev,wrong};wrong++;}}
+
+/* ---- audio + voice ---- */
+let AC=null;
+function audioInit(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}}
+function beep(f=880,d=0.07,type='sine',v=0.25){if(!S().sound||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d+0.02);}catch(e){}}
+const sfx={hit:()=>beep(1320,0.05,'triangle'),miss:()=>beep(180,0.22,'sawtooth',0.18),err:()=>beep(240,0.12,'square',0.15),tick:()=>beep(660,0.08),go:()=>beep(990,0.18),done:()=>{beep(784,0.12);setTimeout(()=>beep(1046,0.25),140);}};
+function say(t){if(!S().voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.08;speechSynthesis.speak(u);}catch(e){}}
+
+/* ---- run UI ---- */
+const UI={
+ name:t=>$('#rName').textContent=t, round:t=>$('#rRound').textContent=t, msg:t=>$('#rMsg').textContent=t,
+ big(v,cls='',unit=''){const b=$('#rBig');b.textContent=v;b.className='big '+cls;$('#rUnit').textContent=unit;},
+ stats(o){$('#rStats').innerHTML=Object.entries(o).map(([k,v])=>`<div><span class="num">${esc(v)}</span><small>${esc(k)}</small></div>`).join('');},
+ hit(rt){UI.big(rt!=null?rt:'✓','hit',rt!=null?'ms':'');sfx.hit();}, miss(t='Miss'){UI.big(t,'miss','');sfx.miss();}
+};
+function drawFloor(){if(!RUN)return;const s=$('#floorSvg');const W0=Math.max(300,s.clientWidth||600);const lay=L();
+  s.setAttribute('viewBox',`0 0 ${W0} ${floorH(W0)}`);s.innerHTML=floorSVG(lay,i=>LIT[i]?colorName(LIT[i].c):null,slots[0]&&slots[0].sim,W0);}
+$('#floor').addEventListener('pointerdown',e=>{const g=e.target.closest('.pod');if(!g)return;const p=slots[+g.dataset.i];if(p&&p.sim){e.preventDefault();p.tap();}});
+async function countdown(n=3){for(let i=n;i>0;i--){UI.big(i,'','');sfx.tick();await sleep(1000*Math.min(1,TS*3));}UI.big('Go','hit','');sfx.go();}
+async function restPhase(sec,next){const end=now()+sec*1000*TS;say(next?'Rest. Next: '+next:'Rest');
+  while(now()<end){UI.big(Math.ceil((end-now())/1000/ (TS<1?TS:1)),'','s rest');UI.msg(next?'Next: '+next:'Rest — breathe, reset your feet');await sleep(250);}}
+const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return Math.round(s.length%2?s[m]:(s[m-1]+s[m])/2);};
+const mean=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+const sd=a=>{if(a.length<2)return null;const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.round(Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)));};
+function perSlot(reps){const o={};for(const r of reps)if(r.ok&&r.rt!=null)(o[r.slot]=o[r.slot]||[]).push(r.rt);const out={};for(const k in o)out[k]=mean(o[k]);return out;}
+
+/* ================= drills ================= */
+const DRILLS={
+ rtest:{name:'Reaction Test',tag:'test',mins:'3 min',metric:{label:'Median reaction',unit:'ms',lower:true},
+  blurb:'One pod lights at a random moment. Tap it with your foot as fast as you can, then return to the ✕.',
+  how:'3 warm-up reps (not scored), then 15 scored reps. Taps before the light count as false starts.',
+  async run(){const warm=3,n=15,reps=[];let fs=0,miss=0,wrong=0,prev=-1;
+   UI.msg('Stand on the ✕. Tap the green pod, then come back.');await countdown();
+   for(let i=0;i<warm+n;i++){const w=i<warm;UI.round(w?`Warm-up ${i+1} of ${warm}`:`Rep ${i-warm+1} of ${n}`);
+    flush();const early=await collect(R(1300,3200));if(early.length&&!w){fs++;UI.msg('False start — wait for the light');}
+    const s=pickSlot(prev);prev=s;await light(s,COL.go,true);const {ev,wrong:wr}=await waitHit(s,2500);if(!w)wrong+=wr;
+    if(!ev){await off(s);UI.miss();if(!w){miss++;reps.push({slot:s,ok:false});}}else{UI.hit(ev.rt);if(!w)reps.push({slot:s,rt:ev.rt,ok:true});UI.msg(w?'Warm-up':'');}
+    const rts=reps.filter(r=>r.ok).map(r=>r.rt);UI.stats({Median:median(rts)??'—',Best:rts.length?Math.min(...rts):'—','Misses':miss});}
+   const rts=reps.filter(r=>r.ok).map(r=>r.rt);
+   return {score:median(rts),metrics:{median:median(rts),mean:mean(rts),best:rts.length?Math.min(...rts):null,sd:sd(rts),misses:miss,falseStarts:fs,wrong},slots:perSlot(reps),reps};}},
+ ctest:{name:'Choice Test',tag:'test',mins:'3 min',metric:{label:'Median reaction',unit:'ms',lower:true},
+  blurb:'Green lights up with red decoys. Tap only the green pod. Measures how fast you decide, not just react.',
+  how:'1 warm-up rep, then 15 scored. Tapping red counts as an error.',
+  async run(){const warm=1,n=15,reps=[];let miss=0,wrong=0,prev=-1;
+   UI.msg('Tap GREEN only. Ignore red.');await countdown();
+   for(let i=0;i<warm+n;i++){const w=i<warm;UI.round(w?'Warm-up':`Rep ${i-warm+1} of ${n}`);flush();await collect(R(1300,3000));
+    const a=active();const s=pickSlot(prev);prev=s;const dec=a.filter(x=>x!==s).sort(()=>Math.random()-.5).slice(0,Math.min(2,a.length-1));
+    await Promise.all([light(s,COL.go),...dec.map(d=>light(d,COL.stop))]);
+    const end=now()+3000;let ev=null;
+    for(;;){const left=end-now();if(left<=0)break;const e=await nextTap(left);if(!e)break;if(e.slot===s&&e.lit){ev=e;break;}if(e.lit&&dec.includes(e.slot)){if(!w)wrong++;sfx.err();UI.msg('That was red');}}
+    await offAll();
+    if(!ev){UI.miss();if(!w){miss++;reps.push({slot:s,ok:false});}}else{UI.hit(ev.rt);if(!w)reps.push({slot:s,rt:ev.rt,ok:true});}
+    const rts=reps.filter(r=>r.ok).map(r=>r.rt);UI.stats({Median:median(rts)??'—',Errors:wrong,Misses:miss});}
+   const rts=reps.filter(r=>r.ok).map(r=>r.rt);const tot=n;
+   return {score:median(rts),metrics:{median:median(rts),mean:mean(rts),best:rts.length?Math.min(...rts):null,sd:sd(rts),misses:miss,errors:wrong,accuracy:Math.round(100*(tot-miss)/Math.max(1,tot+wrong))},slots:perSlot(reps),reps};}},
+ quick:{name:'Quick Feet',tag:'train',mins:'5 min',metric:{label:'Total hits',unit:'hits',lower:false},
+  blurb:'Sprint intervals. Pods light one after another as fast as you can tap them.',
+  how:'Rounds, work and rest are set under Setup (default 5 × 20 s, 40 s rest).',
+  async run(){const {qRounds:n,qWork:wk,qRest:rs}=S();const rounds=[];let all=[];
+   for(let r=0;r<n;r++){UI.round(`Round ${r+1} of ${n}`);UI.msg('Tap each green pod — go fast');say('Round '+(r+1));await countdown();
+    const end=now()+wk*1000*TS;let hits=0,prev=-1;
+    while(now()<end){const s=pickSlot(prev);prev=s;await light(s,COL.go,true);const {ev}=await waitHit(s,end-now());if(!ev){await off(s);break;}
+     hits++;all.push(ev.rt);UI.big(hits,'hit','hits');sfx.hit();UI.stats({'Time':Math.max(0,Math.ceil((end-now())/1000))+'s',Avg:mean(all.slice(-hits)),'Last':ev.rt});}
+    rounds.push(hits);await offAll();UI.miss('Stop');if(r<n-1)await restPhase(rs);}
+   return {score:rounds.reduce((a,b)=>a+b,0),metrics:{total:rounds.reduce((a,b)=>a+b,0),bestRound:Math.max(...rounds),rounds,avgRt:mean(all)}};}},
+ gonogo:{name:'Go / No-Go',tag:'game',mins:'2½ min',metric:{label:'Points',unit:'pts',lower:false},
+  blurb:'Green means go, red means freeze. Trains the brake as well as the gas.',
+  how:'2 rounds of 45 s. Green hit +10 (+5 if under 450 ms), red held +5, red tapped −15, green missed −5.',
+  async run(){let pts=0,gh=0,gm=0,com=0,hold=0;const rts=[];
+   for(let r=0;r<2;r++){UI.round(`Round ${r+1} of 2`);UI.msg('Green: tap. Red: freeze.');await countdown();const end=now()+45000*TS;let prev=-1;
+    while(now()<end){flush();await collect(R(500,1200));const s=pickSlot(prev);prev=s;const red=Math.random()<0.3;
+     if(!red){await light(s,COL.go,true);const {ev}=await waitHit(s,1500);if(ev){gh++;rts.push(ev.rt);const b=ev.rt<450?5:0;pts+=10+b;UI.hit(ev.rt);UI.msg(b?'+15 lightning':'+10');}else{await off(s);gm++;pts-=5;UI.miss();UI.msg('−5 too slow');}}
+     else{await light(s,COL.stop);const end2=now()+1200;let tapped=false;for(;;){const left=end2-now();if(left<=0)break;const e=await nextTap(left);if(!e)break;if(e.slot===s){tapped=true;break;}}
+      await off(s);if(tapped){com++;pts-=15;UI.big('Red!','miss');sfx.err();UI.msg('−15 — that was red');}else{hold++;pts+=5;UI.msg('+5 good hold');}}
+     UI.stats({Points:pts,Accuracy:Math.round(100*(gh+hold)/Math.max(1,gh+gm+com+hold))+'%',Avg:mean(rts)??'—'});}
+    await offAll();if(r<1)await restPhase(30);}
+   return {score:pts,metrics:{points:pts,goHits:gh,goMisses:gm,redTaps:com,redHolds:hold,avgRt:mean(rts),accuracy:Math.round(100*(gh+hold)/Math.max(1,gh+gm+com+hold))}};}},
+ shrink:{name:'Shrinking Window',tag:'game',mins:'2 min',metric:{label:'Tightest window',unit:'ms',lower:true},
+  blurb:'Each pod stays lit a little less time after every hit. How tight can you go?',
+  how:'Starts at 1400 ms, −40 ms per hit, +120 ms per miss. Three misses and you’re out.',
+  async run(){let win=1400,lives=3,hits=0,best=null,prev=-1;const rts=[];UI.msg('Tap before the light goes out');await countdown();
+   const end=now()+150000;
+   while(lives>0&&now()<end){UI.round(`Window ${win} ms · ${'●'.repeat(lives)}${'○'.repeat(3-lives)}`);flush();await collect(R(250,650));
+    const s=pickSlot(prev);prev=s;await light(s,COL.go,true);const {ev}=await waitHit(s,win);
+    if(ev){hits++;rts.push(ev.rt);best=best==null?win:Math.min(best,win);UI.hit(ev.rt);win=Math.max(250,win-40);}
+    else{await off(s);lives--;win+=120;UI.miss();}
+    UI.stats({Window:win+' ms',Hits:hits,Best:best?best+' ms':'—'});}
+   await offAll();return {score:best,metrics:{bestWindow:best,hits,avgRt:mean(rts)}};}},
+ survival:{name:'Survival',tag:'game',mins:'2 min',metric:{label:'Points',unit:'pts',lower:false},
+  blurb:'Arcade mode. Lights come faster and start doubling up. Combos multiply your score. Three misses end it.',
+  how:'Every 10 hits is a level: lights get shorter and spawn faster. From level 3, two pods can be lit at once.',
+  async run(){let life=1700,gap=750,lives=3,pts=0,hits=0,combo=0,bestC=0,lvl=1,maxC=1;const act=new Map();const rts=[];let nextSpawn=now()+400;
+   UI.msg('Hit every light before it fades');await countdown();
+   const upd=()=>{UI.round(`Level ${lvl} · ${'●'.repeat(Math.max(0,lives))}${'○'.repeat(Math.max(0,3-lives))}`);UI.stats({Points:pts,Combo:'×'+Math.min(4,1+Math.floor(combo/5)),Hits:hits});};upd();
+   while(lives>0){const t=now();
+    for(const [s,o] of [...act])if(t>=o.exp){act.delete(s);off(s);lives--;combo=0;UI.miss();upd();}
+    if(lives<=0)break;
+    if(t>=nextSpawn&&act.size<maxC){const free=active().filter(x=>!act.has(x));if(free.length){const s=rnd(free);act.set(s,{exp:t+life});light(s,COL.go,true);}nextSpawn=t+gap;}
+    let wake=act.size<maxC?nextSpawn:Infinity;for(const o of act.values())wake=Math.min(wake,o.exp);
+    const ev=await nextTap(Math.max(15,wake-now()));
+    if(ev){if(act.has(ev.slot)&&ev.lit){act.delete(ev.slot);hits++;combo++;bestC=Math.max(bestC,combo);const mult=Math.min(4,1+Math.floor(combo/5));const bonus=ev.rt<400?5:ev.rt<600?2:0;pts+=(10+bonus)*mult;rts.push(ev.rt);UI.hit(ev.rt);
+      if(hits%10===0){lvl++;life=Math.max(450,life*0.9);gap=Math.max(260,gap*0.88);maxC=lvl>=6&&podCount()>=4?3:lvl>=3?2:1;say('Level '+lvl);}upd();}
+     else if(!ev.lit){combo=0;upd();}}}
+   await offAll();return {score:pts,metrics:{points:pts,level:lvl,hits,bestCombo:bestC,avgRt:mean(rts)}};}},
+ memory:{name:'Memory Sequence',tag:'game',mins:'2–4 min',metric:{label:'Longest sequence',unit:'steps',lower:false},
+  blurb:'Watch the pods flash blue, then repeat the pattern with your feet. It grows by one each time.',
+  how:'Two strikes allowed. 4 s per step to find the next pod.',
+  async run(){const seq=[pickSlot(-1),pickSlot(-1)];let best=0,strikes=0;UI.msg('Watch the pattern');await countdown();
+   while(strikes<2){UI.round(`Length ${seq.length} · strikes ${strikes}/2`);UI.big(seq.length,'','steps');UI.msg('Watch…');await sleep(700);
+    for(const s of seq){await light(s,COL.cue);await sleep(Math.max(320,520-seq.length*15));await off(s);await sleep(220);}
+    UI.msg('Your turn');sfx.tick();flush();let ok=true;
+    for(let k=0;k<seq.length;k++){const ev=await nextTap(4000);if(!ev||ev.slot!==seq[k]){ok=false;break;}light(ev.slot,COL.go);setTimeout(()=>{if(RUN)off(ev.slot);},160);sfx.hit();}
+    if(ok){best=seq.length;UI.big(best,'hit','steps');UI.msg('Nice — one more');seq.push(pickSlot(seq[seq.length-1]));await sleep(900);}
+    else{strikes++;UI.miss('Oops');await flashAll(COL.stop,500);await sleep(600);}
+    UI.stats({Best:best,Strikes:strikes+'/2',Next:seq.length});}
+   return {score:best,metrics:{longest:best}};}},
+ home:{name:'Home Base',tag:'train',mins:'3 min',metric:{label:'Cycles',unit:'cycles',lower:false},
+  blurb:'Tap the white home pod, then the green target, then home again. Repeated start-stop footwork.',
+  how:'3 rounds of 30 s with 30 s rest. Choose which pod is home under Setup.',
+  async run(){const home=active().includes(S().home)?S().home:active()[0];let total=0;const rts=[];
+   for(let r=0;r<3;r++){UI.round(`Round ${r+1} of 3`);UI.msg('White = home. Green = target.');await countdown();const end=now()+30000*TS;let cyc=0;
+    while(now()<end){await light(home,COL.home,true);const h=await waitHit(home,end-now());if(!h.ev){await off(home);break;}
+     const s=pickSlot(home);await light(s,COL.go,true);const {ev}=await waitHit(s,end-now());if(!ev){await off(s);break;}cyc++;total++;rts.push(ev.rt);UI.big(cyc,'hit','cycles');sfx.hit();UI.stats({Cycles:cyc,'Target avg':mean(rts),Total:total});}
+    await offAll();if(r<2)await restPhase(30);}
+   return {score:total,metrics:{cycles:total,avgRt:mean(rts)}};}},
+ color:{name:'Color Code',tag:'game',mins:'2½ min',metric:{label:'Points',unit:'pts',lower:false},
+  blurb:'Green: tap once. Blue: double-tap. Red: freeze. A rule to think about while your feet move.',
+  how:'2 rounds of 45 s. Green +10, blue double +15, red held +5. Wrong response −10.',
+  async run(){let pts=0,good=0,bad=0;const rts=[];
+   for(let r=0;r<2;r++){UI.round(`Round ${r+1} of 2`);UI.msg('Green 1 tap · Blue 2 taps · Red freeze');await countdown();const end=now()+45000*TS;let prev=-1;
+    while(now()<end){flush();await collect(R(500,1100));const s=pickSlot(prev);prev=s;const x=Math.random();const kind=x<0.5?'go':x<0.75?'cue':'stop';
+     await light(s,COL[kind]);let taps=0,first=null;const dl=now()+(kind==='stop'?1200:1800);
+     for(;;){const left=dl-now();if(left<=0)break;const e=await nextTap(left);if(!e)break;if(e.slot!==s)continue;taps++;if(taps===1)first=e;
+      if(kind==='go'||kind==='stop')break;if(taps>=2)break;}
+     await off(s);
+     const okk=(kind==='go'&&taps===1)||(kind==='cue'&&taps>=2)||(kind==='stop'&&taps===0);
+     if(okk){good++;pts+=kind==='cue'?15:kind==='go'?10:5;if(first&&first.rt!=null){rts.push(first.rt);UI.hit(first.rt);}else UI.big('✓','hit','held');}
+     else{bad++;pts-=10;UI.miss(kind==='stop'?'Red!':kind==='cue'?'2 taps':'Miss');}
+     UI.stats({Points:pts,Right:good,Wrong:bad});}
+    await offAll();if(r<1)await restPhase(30);}
+   return {score:pts,metrics:{points:pts,correct:good,wrong:bad,avgRt:mean(rts)}};}}
+};
+const PLANS=[
+ {id:'daily',name:'Fast-twitch daily',mins:'about 15 min',items:['quick','gonogo','shrink','survival'],txt:'Sprint intervals, then decision speed, then two games that push your limit.'},
+ {id:'bench',name:'Weekly benchmark',mins:'about 6 min',items:['rtest','ctest'],txt:'The clean test behind your progress chart. Do it once a week, at the same time of day, after a warm-up.'},
+ {id:'games',name:'Game night',mins:'about 12 min',items:['survival','memory','color','survival'],txt:'All games. Chase high scores.'},
+ {id:'short',name:'Quick ten',mins:'about 10 min',items:['shrink','gonogo','survival'],txt:'Short on time: three high-intensity games.'}
+];
+
+async function startRun(items,planId){
+  audioInit();
+  if(podCount()<2){toast(DB.mode==='sim'?'Practice pads not ready':'Connect at least 2 pods first (4 is best).',5000);showView('pods');return;}
+  const run=RUN={stopped:false,cbs:new Set(),drill:items[0],results:[]};flush();$('#run').classList.add('on');
+  let wl=null;try{wl=await navigator.wakeLock?.request('screen');}catch(e){}
+  $('#rFoot').innerHTML='';
+  try{
+    for(let i=0;i<items.length;i++){const id=items[i],d=DRILLS[id];RUN.drill=id;UI.name(d.name+(items.length>1?`  (${i+1}/${items.length})`:''));UI.stats({});UI.big('—');drawFloor();
+      if(i>0)await restPhase(45,d.name);
+      say(d.name);const t0=Date.now();const res=await d.run();if(run.stopped)throw new Stop();await offAll();
+      const prevBest=bestOf(id);const rec={id:'s'+t0+Math.random().toString(36).slice(2,6),at:t0,drill:id,plan:planId||null,layout:S().layout,sim:DB.mode==='sim',score:res.score,metrics:res.metrics,slots:res.slots||null};
+      if(res.score!=null){DB.sessions.push(rec);save();}
+      rec.pb=res.score!=null&&(prevBest==null||(d.metric.lower?res.score<prevBest:res.score>prevBest));
+      rec.prevBest=prevBest;run.results.push(rec);sfx.done();
+    }
+    finish(false);
+  }catch(e){if(!(e instanceof Stop)&&!run.stopped){log('run error',e.message);toast('Error: '+e.message,6000);}if(RUN===run)finish(true);}
+  finally{try{wl&&wl.release();}catch(e){}}
+}
+function finish(stopped){
+  if(!RUN)return;const res=RUN.results;RUN.stopped=true;for(const f of RUN.cbs)f();
+  Object.keys(LIT).forEach(k=>delete LIT[k]);slots.forEach(p=>p&&p.connected&&p.color(COL.off));
+  W=null;flush();
+  if(!res.length){RUN=null;$('#run').classList.remove('on');renderAll();return;}
+  UI.name(stopped?'Stopped':'Done');UI.round(new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));UI.big('✓','hit');UI.msg('');UI.stats({});
+  $('#floorSvg').innerHTML='';
+  $('#floor').innerHTML='<svg id="floorSvg"></svg>'+`<div class="card list" style="position:relative">${res.map(r=>{const d=DRILLS[r.drill];return `<div class="item"><div><b>${esc(d.name)}</b> ${r.pb?'<span class="pb">New best</span>':''}<br><small>${esc(d.metric.label)}${r.prevBest!=null?' · best before '+r.prevBest+' '+d.metric.unit:''}</small></div><span class="num" style="font-size:30px">${r.score??'—'} <small>${esc(d.metric.unit)}</small></span></div>`;}).join('')}</div>`;
+  RUN=null;say(res.some(r=>r.pb)?'New personal best!':'Session complete');
+  $('#rFoot').innerHTML='<button class="btn go" id="doneBtn" type="button" style="min-width:60%">Done</button>';
+  $('#doneBtn').onclick=()=>{$('#run').classList.remove('on');$('#floor').innerHTML='<svg id="floorSvg"></svg>';renderAll();showView('progress');};
+}
+$('#stopBtn').onclick=()=>{if(RUN)finish(true);else{$('#run').classList.remove('on');$('#floor').innerHTML='<svg id="floorSvg"></svg>';$('#rFoot').innerHTML='';renderAll();}};
+
+/* ================= progress ================= */
+const sessOf=id=>DB.sessions.filter(s=>s.drill===id&&s.score!=null&&!!s.sim===(DB.mode==='sim')).sort((a,b)=>a.at-b.at);
+function bestOf(id){const s=sessOf(id).map(x=>x.score);if(!s.length)return null;return DRILLS[id].metric.lower?Math.min(...s):Math.max(...s);}
+let chartId=null;
+function renderProgress(){
+  const rt=sessOf('rtest');const last=rt[rt.length-1],first=rt[0];
+  const days30=new Set(DB.sessions.filter(s=>Date.now()-s.at<30*864e5).map(s=>new Date(s.at).toDateString())).size;
+  const wk=new Set(DB.sessions.filter(s=>Date.now()-s.at<7*864e5).map(s=>new Date(s.at).toDateString())).size;
+  const delta=last&&first&&last!==first?last.score-first.score:null;
+  $('#pStats').innerHTML=[
+    [last?last.score:'—','ms',last?`Reaction median${delta!=null?` · ${delta<=0?'':'+'}${delta} ms since first test`:''}`:'Take a Reaction Test to set a baseline'],
+    [wk,'days','Trained this week'],[days30,'days','Active in the last 30']].map(([v,u,l])=>`<div class="stat"><span class="num">${esc(v)}</span> <small style="display:inline">${esc(u)}</small><small>${esc(l)}</small></div>`).join('');
+  const ids=Object.keys(DRILLS).filter(id=>sessOf(id).length);
+  if(!ids.includes(chartId))chartId=ids.includes('rtest')?'rtest':ids[0]||null;
+  $('#chartChips').innerHTML=ids.map(id=>`<button class="chip" type="button" data-c="${id}" style="${id===chartId?'background:var(--ink);color:var(--bg)':''}">${esc(DRILLS[id].name)}</button>`).join('')||'<span class="mute">No sessions yet.</span>';
+  $$('#chartChips .chip').forEach(b=>b.onclick=()=>{chartId=b.dataset.c;renderProgress();});
+  drawChart();
+  const tests=rt.slice(-5),acc={};tests.forEach(t=>{for(const k in (t.slots||{}))(acc[k]=acc[k]||[]).push(t.slots[k]);});
+  const lay=L(),vals=Object.entries(acc).map(([k,v])=>[+k,mean(v)]);const mx=Math.max(...vals.map(v=>v[1]),1),mn=Math.min(...vals.map(v=>v[1]),1e9);
+  $('#slotBars').innerHTML=vals.length?vals.sort((a,b)=>a[0]-b[0]).map(([k,v])=>`<div class="b"><span>${k+1} · ${esc(lay.labels[k])}</span><div class="track"><div class="fill" style="width:${Math.round(100*v/mx)}%;background:${v===mx&&vals.length>1?'var(--stop)':v===mn?'var(--go)':'var(--cue)'}"></div></div><span class="num">${v} ms</span></div>`).join(''):'<div class="empty">Shows up after your first Reaction Test.</div>';
+  const list=[...DB.sessions].sort((a,b)=>b.at-a.at).slice(0,25);
+  $('#sessList').innerHTML=list.length?list.map(s=>{const d=DRILLS[s.drill];if(!d)return '';const m=s.metrics||{};const extra=s.drill==='rtest'||s.drill==='ctest'?`best ${m.best??'—'} · spread ±${m.sd??'—'} ms${m.misses?` · ${m.misses} missed`:''}`:m.avgRt?`avg reaction ${m.avgRt} ms`:'';
+    return `<div class="item"><div><b>${esc(d.name)}</b>${s.sim?' <span class="tag">practice</span>':''}<br><small>${fmtDate(s.at)} · ${esc(extra)}</small></div><div class="row" style="gap:12px;flex-wrap:nowrap"><span class="num" style="font-size:24px">${esc(s.score)}<small> ${esc(d.metric.unit)}</small></span><button class="btn sm ghost" data-del="${esc(s.id)}" aria-label="Delete" type="button">✕</button></div></div>`;}).join(''):'<div class="empty">Your sessions will appear here.</div>';
+  $$('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.armed){DB.sessions=DB.sessions.filter(s=>s.id!==b.dataset.del);save();renderProgress();}else{b.dataset.armed=1;b.textContent='Delete?';b.style.color='var(--stop)';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✕';b.style.color='';}},3000);}});
+}
+function drawChart(){
+  const svg=$('#chart');const id=chartId;if(!id){svg.innerHTML='';$('#chartTitle').textContent='No data yet';$('#chartNote').textContent='';return;}
+  const d=DRILLS[id];const pts=sessOf(id);$('#chartTitle').textContent=`${d.name} — ${d.metric.label.toLowerCase()}`;
+  $('#chartNote').textContent=d.metric.lower?'lower is faster':'higher is better';
+  const Wd=svg.clientWidth||600,Hd=svg.clientHeight||230,pl=44,pr=14,pt=14,pb=28;
+  if(!pts.length){svg.innerHTML='';return;}
+  const ys=pts.map(p=>p.score);let lo=Math.min(...ys),hi=Math.max(...ys);if(lo===hi){lo-=10;hi+=10;}const pad=(hi-lo)*0.12;lo-=pad;hi+=pad;
+  const x=i=>pts.length===1?(pl+Wd-pr)/2:pl+i*(Wd-pl-pr)/(pts.length-1),y=v=>pt+(hi-v)*(Hd-pt-pb)/(hi-lo);
+  const best=d.metric.lower?Math.min(...ys):Math.max(...ys);
+  const roll=ys.map((_,i)=>{const s=ys.slice(Math.max(0,i-4),i+1);return s.reduce((a,b)=>a+b,0)/s.length;});
+  const ticks=[0,1,2,3].map(k=>lo+(hi-lo)*k/3);
+  const nx=Wd<520?3:6,step=Math.max(1,Math.ceil(pts.length/nx));
+  svg.innerHTML=`${ticks.map(t=>`<line x1="${pl}" x2="${Wd-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${Math.round(t)}</text>`).join('')}
+  ${pts.map((p,i)=>i%step===0||i===pts.length-1?`<text x="${x(i)}" y="${Hd-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${fmtDate(p.at)}</text>`:'').join('')}
+  ${pts.length>2?`<polyline fill="none" stroke="var(--cue)" stroke-width="3" stroke-linejoin="round" points="${roll.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`:''}
+  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.score)}" r="${p.score===best?6:4}" fill="${p.score===best?'var(--warn)':'var(--ink)'}" opacity="${p.sim?0.45:1}"><title>${fmtDate(p.at)}: ${p.score} ${d.metric.unit}</title></circle>`).join('')}`;
+}
+new ResizeObserver(()=>{if($('#v-progress').classList.contains('on'))drawChart();}).observe($('#chartFig'));
+function exportText(){return JSON.stringify({app:'quickstep',v:1,exported:new Date().toISOString(),sessions:DB.sessions,keys:DB.keys,settings:DB.settings},null,1);}
+$('#expBtn').onclick=()=>{const b=new Blob([exportText()],{type:'application/json'});const a=$('#dlLink');a.href=URL.createObjectURL(b);a.download=`quickstep-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();};
+$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(exportText());toast('Backup copied — paste it into Notes or an email to yourself');}catch(e){toast('Copy not allowed here — use Export');}};
+$('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const have=new Set(DB.sessions.map(s=>s.id));let n=0;(d.sessions||[]).forEach(s=>{if(s&&s.id&&!have.has(s.id)&&DRILLS[s.drill]){DB.sessions.push(s);n++;}});
+  (d.keys||[]).forEach(k=>{if(k&&k.hex&&!DB.keys.some(x=>x.hex===k.hex))DB.keys.push({id:k.id||'k'+Math.random(),label:String(k.label||'Pod'),hex:String(k.hex),ok:false});});save();renderAll();toast(`Imported ${n} sessions`);}catch(err){toast('That file is not a Quickstep backup');}e.target.value='';};
+
+/* ================= render: train, pods, settings ================= */
+function renderTrain(){
+  const rt=sessOf('rtest'),last=rt[rt.length-1];const due=!last||Date.now()-last.at>7*864e5;
+  $('#todayCard').innerHTML=`<small>${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</small><h1 style="margin:4px 0">${due?'Benchmark day':'Fast-twitch daily'}</h1>
+   <p>${due?(last?'It’s been a week since your last test. Run the benchmark to see how you’re trending.':'Start with the benchmark to set your baseline, then train against it.'):'Sprint intervals, Go / No-Go, Shrinking Window and Survival. About 15 minutes.'}</p>
+   <div class="row" style="margin-top:12px"><button class="btn white" type="button" id="todayGo">Start</button><small id="todayPods"></small></div>`;
+  $('#todayGo').onclick=()=>startRun(due?PLANS[1].items:PLANS[0].items,due?'bench':'daily');
+  $('#todayPods').textContent=DB.mode==='sim'?'Practice mode (on-screen pads)':`${podCount()} of 4 pods connected`;
+  $('#benchBanner').innerHTML='';
+  $('#plans').innerHTML=PLANS.map(p=>`<div class="card"><h3>${esc(p.name)}</h3><small>${esc(p.mins)} · ${p.items.map(i=>esc(DRILLS[i].name)).join(' → ')}</small><p>${esc(p.txt)}</p><button class="btn go sm" type="button" data-plan="${p.id}">Start</button></div>`).join('');
+  $$('[data-plan]').forEach(b=>b.onclick=()=>{const p=PLANS.find(x=>x.id===b.dataset.plan);startRun(p.items,p.id);});
+  $('#drills').innerHTML=Object.entries(DRILLS).map(([id,d])=>{const b=bestOf(id);return `<div class="card"><span class="tag ${d.tag}">${d.tag==='test'?'Test':d.tag==='game'?'Game':'Training'} · ${esc(d.mins)}</span><h3>${esc(d.name)}</h3><p>${esc(d.blurb)}</p><small>${esc(d.how)}</small>${b!=null?`<small>Best: <b class="num">${b} ${esc(d.metric.unit)}</b></small>`:''}<button class="btn sm" type="button" data-drill="${id}">Start</button></div>`;}).join('');
+  $$('[data-drill]').forEach(b=>b.onclick=()=>startRun([b.dataset.drill]));
+}
+function renderPods(){
+  const n=podCount(),sim=DB.mode==='sim';
+  $('#podDot').className='dot '+(sim?'wait':n>=4?'on':n>0?'wait':'');
+  $('#podTxt').textContent=sim?'Practice mode':n?`${n}/4 pods`:'No pods';
+  $$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===DB.mode));
+  $('#bleCard').style.display=sim?'none':'';$('#simCard').style.display=sim?'':'none';
+  const sec=window.isSecureContext,bt=hasBT(),ads=hasAds();
+  $('#envCheck').innerHTML=!sec?'<b style="color:var(--stop)">This page must be opened over https:// for Bluetooth.</b>':!bt?'<b style="color:var(--stop)">No Bluetooth in this browser.</b> On iPhone open this page in <b>Bluefy</b> (free). On a Mac use Chrome.':ads?'Bluetooth ready. This browser can read pod codes automatically.':'Bluetooth ready. This browser can’t read pod codes itself, so it uses your saved <b>Pod keys</b> below.';
+  const lay=L();
+  $('#slotList').innerHTML=slots.map((p,i)=>`<div class="slot"><span class="badge">${i+1}</span><div><b>${esc(lay.labels[i])}</b><br><small><span class="dot ${p&&p.connected?'on':p?'bad':''}" style="display:inline-block"></span> ${p?esc(p.label())+(p.connected?'':' — disconnected'):'empty'}</small></div>
+   <div class="row" style="gap:6px">${p&&p.connected?`<button class="btn sm ghost" type="button" data-blink="${i}">Blink</button>`:''}${p&&!p.connected&&!p.sim?`<button class="btn sm ghost" type="button" data-rec="${i}">Reconnect</button>`:''}</div></div>`).join('');
+  $$('[data-blink]').forEach(b=>b.onclick=async()=>{const p=slots[+b.dataset.blink];for(let k=0;k<3;k++){await p.color(COL.cue);await wait(200);await p.color(COL.off);await wait(160);}});
+  $$('[data-rec]').forEach(b=>b.onclick=async()=>{const p=slots[+b.dataset.rec];if(busy)return;busy=true;try{await connectDevice(p.dev,p);}catch(e){toast('Reconnect failed: '+e.message,5000);}busy=false;setWiz('');renderPods();});
+  $('#keyList').innerHTML=DB.keys.map(k=>`<div class="keyrow"><input value="${esc(k.label)}" data-kl="${esc(k.id)}" aria-label="Label"><input value="${esc(k.hex)}" data-kh="${esc(k.id)}" aria-label="Code" spellcheck="false" autocapitalize="off"><button class="btn sm ghost" type="button" data-kd="${esc(k.id)}">Remove</button></div>`).join('');
+  $$('[data-kl]').forEach(i=>i.onchange=()=>{const k=DB.keys.find(x=>x.id===i.dataset.kl);k.label=i.value.trim()||'Pod';save();renderPods();});
+  $$('[data-kh]').forEach(i=>i.onchange=()=>{const k=DB.keys.find(x=>x.id===i.dataset.kh);if(!parseHex(i.value)){toast('That code looks too short');i.value=k.hex;return;}k.hex=i.value.trim();k.ok=false;save();});
+  $$('[data-kd]').forEach(b=>b.onclick=()=>{DB.keys=DB.keys.filter(k=>k.id!==b.dataset.kd);for(const d in DB.devMap)if(DB.devMap[d]===b.dataset.kd)delete DB.devMap[d];save();renderPods();});
+  if(!ads&&!DB.keys.length&&!sim)$('#keysBox').open=true;
+  renderTrainPodsLine();
+}
+function renderTrainPodsLine(){const t=$('#todayPods');if(t)t.textContent=DB.mode==='sim'?'Practice mode (on-screen pads)':`${podCount()} of 4 pods connected`;}
+$('#kAdd').onclick=()=>{const h=$('#kHex').value.trim();if(!parseHex(h)){toast('Paste the Manufacturer Data value (at least 10 hex characters)');return;}
+  if(DB.keys.some(k=>hex(parseHex(k.hex).slice(-5))===hex(parseHex(h).slice(-5)))){toast('That code is already saved');return;}
+  DB.keys.push({id:'k'+Date.now(),label:$('#kLabel').value.trim()||`Pod ${String.fromCharCode(65+DB.keys.length)}`,hex:h,ok:false});save();$('#kHex').value='';$('#kLabel').value='';renderPods();};
+$('#connectBtn').onclick=()=>connectFlow(false);$('#allBtn').onclick=()=>connectFlow(true);
+$('#discBtn').onclick=()=>{slots.forEach(p=>p&&!p.sim&&p.disconnect());slots=[null,null,null,null];renderPods();};
+$$('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('#posBtn').onclick=async()=>{
+  const pods=slots.filter(p=>p&&p.connected);if(pods.length<2){toast('Connect your pods first');return;}
+  const lay=L(),order=[];await Promise.all(pods.map(p=>p.color(COL.dim)));
+  setWiz(`Tap the pod at position 1 — ${lay.labels[0]}`);
+  tapHook=(pod)=>{if(order.includes(pod))return;order.push(pod);pod.color(COL.go);
+    if(order.length===pods.length){tapHook=null;slots=[0,1,2,3].map(i=>order[i]||null);setWiz('Positions saved.');setTimeout(()=>{pods.forEach(p=>p.color(COL.off));setWiz('');},900);renderPods();}
+    else setWiz(`Tap the pod at position ${order.length+1} — ${lay.labels[order.length]}`);};
+};
+function renderSettings(){
+  const s=S();$$('#layoutSeg button').forEach(b=>b.classList.toggle('on',b.dataset.l===s.layout));
+  const lay=L();$('#layoutPic').innerHTML=`<svg viewBox="0 0 420 ${floorH(420)}" style="width:100%;color:var(--ink)">${floorSVG(lay,i=>i===s.home?'home':'go',false,420)}</svg>`;$('#layoutTxt').textContent=lay.txt;
+  $('#homeSel').innerHTML=lay.labels.map((l,i)=>`<option value="${i}" ${i===s.home?'selected':''}>${i+1} · ${esc(l)}</option>`).join('');
+  $('#sSound').checked=s.sound;$('#sVoice').checked=s.voice;$('#sBright').value=s.bright;$('#brVal').textContent=s.bright+'%';
+  $('#qRounds').value=s.qRounds;$('#qWork').value=s.qWork;$('#qRest').value=s.qRest;
+}
+$$('#layoutSeg button').forEach(b=>b.onclick=()=>{S().layout=b.dataset.l;save();renderSettings();renderPods();});
+$('#homeSel').onchange=e=>{S().home=+e.target.value;save();renderSettings();};
+$('#sSound').onchange=e=>{S().sound=e.target.checked;save();audioInit();sfx.hit();};
+$('#sVoice').onchange=e=>{S().voice=e.target.checked;save();say('Voice on');};
+$('#sBright').oninput=e=>{S().bright=+e.target.value;$('#brVal').textContent=S().bright+'%';save();};
+[['qRounds',1,12],['qWork',5,60],['qRest',10,180]].forEach(([k,a,b])=>$('#'+k).onchange=e=>{S()[k]=Math.min(b,Math.max(a,Math.round(+e.target.value||a)));e.target.value=S()[k];save();});
+
+function showView(v){$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='progress')renderProgress();if(v==='settings')renderSettings();if(v==='train')renderTrain();if(v==='pods')renderPods();window.scrollTo(0,0);}
+$$('#tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v));
+$('#podChip').onclick=()=>showView('pods');
+function renderAll(){renderTrain();renderPods();if($('#v-progress').classList.contains('on'))renderProgress();}
+window.__qs={DB,DRILLS,startRun,slots:()=>slots};
+let fresh=true;try{fresh=!localStorage.getItem(KEY);}catch(e){}
+if(fresh)DB.mode=hasBT()?'ble':'sim';
+if(Q.has('sim'))DB.mode='sim';
+if(DB.mode!=='sim'&&DB.mode!=='ble')DB.mode='sim';
+setMode(DB.mode);renderAll();
+}
+</script>
+</body>
+</html>
