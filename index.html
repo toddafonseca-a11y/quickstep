@@ -665,6 +665,8 @@ $('#advBtn').onclick=async()=>{
   advBusy=true;$('#advBtn').disabled=true;$('#log').closest('details').open=true;
   try{
     add('UA: '+navigator.userAgent);
+    try{const ks=new Set([...Object.getOwnPropertyNames(navigator),...Object.getOwnPropertyNames(Object.getPrototypeOf(navigator)),...Object.getOwnPropertyNames(window)]);add('Bluetooth-related names: '+([...ks].filter(k=>/webble|beacio|bluet/i.test(k)).join(', ')||'(none)'));
+      add('Bluetooth object methods: '+Object.getOwnPropertyNames(Object.getPrototypeOf(nb)).join(', '));}catch(e){}
     add('requestLEScan: '+typeof nb.requestLEScan);
     add('navigator.bluetooth.watchAdvertisements: '+typeof nb.watchAdvertisements);
     add('BluetoothDevice.watchAdvertisements: '+typeof (window.BluetoothDevice&&BluetoothDevice.prototype&&BluetoothDevice.prototype.watchAdvertisements));
