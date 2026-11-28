@@ -138,6 +138,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     <div class="row" style="margin-top:10px"><button class="btn go" id="connectBtn" type="button">Connect a pod</button><button class="btn ghost" id="posBtn" type="button">Set positions</button><button class="btn ghost" id="discBtn" type="button">Disconnect all</button></div>
     <div id="wizard" class="msg" style="font-weight:600;margin-top:10px"></div>
     <details style="margin-top:8px"><summary>Pod not showing up?</summary><p class="mute">Close the official BlazePod app completely (pods talk to one device at a time). Wake the pod by pressing it. If the list is still empty, try showing every Bluetooth device.</p><button class="btn sm ghost" id="allBtn" type="button">Show all Bluetooth devices</button> <button class="btn sm ghost" id="diagBtn" type="button">Run diagnostics</button></details>
+    <div style="margin-top:14px;border-top:1px solid var(--line,#2a3138);padding-top:12px"><div style="font-weight:600">Identify a pod</div><p class="mute" style="margin:4px 0 8px">Connects with no unlock code, writes nothing and subscribes to nothing, and just watches the link for 20 seconds.</p><button class="btn sm ghost" id="ctBtn" type="button">Connection test (20 seconds)</button><div id="ctOut" class="msg" style="margin-top:8px;white-space:pre-wrap;word-break:break-all;user-select:text"></div></div>
   </div>
   <div class="card" id="simCard"><p style="margin:0">Practice mode draws four pads on screen. Tap them with a finger to try every drill without the pods.</p></div>
   <div class="card">
@@ -239,6 +240,7 @@ function authPayload(mfr){
   return Uint8Array.from([0x73,0x65,0x61,c&255,(c>>>8)&255,(c>>>16)&255,(c>>>24)&255]);
 }
 window.__authPayload=authPayload;
+window.__qsBlePod=()=>BlePod;
 const COL={go:[0,255,0],stop:[255,0,0],cue:[0,60,255],home:[255,255,255],dim:[40,40,40],off:[0,0,0],yellow:[255,170,0]};
 const CSS={go:'#1fa463',stop:'#e5484d',cue:'#3b7cf6',home:'#e8ecef',dim:'#7b8288',yellow:'#f2b705'};
 const colorName=c=>Object.keys(COL).find(k=>COL[k]===c);
@@ -248,7 +250,11 @@ function wire(c,ot){const k=S().bright/100;const [r,g,b]=c.map(v=>Math.round(v*k
 let slots=[null,null,null,null]; let tapHook=null;
 class BlePod{
   constructor(dev){this.dev=dev;this.id=dev.id;this.name=dev.name||'BlazePod';this.q=Promise.resolve();this.connected=false;this.sim=false;
-    dev.addEventListener('gattserverdisconnected',()=>{const was=this.connected;this.connected=false;log('disconnected',this.name,this.authAt?((now()-this.authAt)/1000).toFixed(1)+'s after unlock code':'');this.onDisc&&this.onDisc();if(was){renderPods();toast(`${this.label()} disconnected`);}});}
+    // One live listener per device: wrapping the same device again retires the previous wrapper's listener first.
+    if(dev._qsOff)dev._qsOff();
+    const h=()=>{if(this.dead)return;const was=this.connected;this.connected=false;log('disconnected',this.name,this.authAt?((now()-this.authAt)/1000).toFixed(1)+'s after unlock code':'');const f=this.onDisc;this.onDisc=null;f&&f();if(was){renderPods();toast(`${this.label()} disconnected`);}};
+    dev.addEventListener('gattserverdisconnected',h);
+    dev._qsOff=()=>{dev.removeEventListener('gattserverdisconnected',h);dev._qsOff=null;this.dead=true;};}
   label(){const k=DB.keys.find(k=>k.id===DB.devMap[this.id]);return k?k.label:this.name;}
   async open(mfr){const t0=now();const s=await this.dev.gatt.connect();log('gatt connected',Math.round(now()-t0)+'ms');this.rx=await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx);
     if(mfr)await this.auth(mfr);
@@ -651,6 +657,38 @@ $('#kAdd').onclick=()=>{const h=$('#kHex').value.trim();if(!parseHex(h)){toast('
   if(DB.keys.some(k=>hex(parseHex(k.hex).slice(-5))===hex(parseHex(h).slice(-5)))){toast('That code is already saved');return;}
   DB.keys.push({id:'k'+Date.now(),label:$('#kLabel').value.trim()||`Pod ${String.fromCharCode(65+DB.keys.length)}`,hex:h,ok:false});save();$('#kHex').value='';$('#kLabel').value='';renderPods();};
 $('#connectBtn').onclick=()=>connectFlow(false);
+let ctBusy=false;
+$('#ctBtn').onclick=async()=>{
+  const out=$('#ctOut');const show=t=>{out.textContent=t;};
+  if(ctBusy)return;
+  if(!hasBT()){show('No Bluetooth in this browser. Use Chrome on a Mac.');return;}
+  ctBusy=true;$('#ctBtn').disabled=true;$('#log').closest('details').open=true;
+  let step='requestDevice',dev=null,t0=0,dropped=null,id='';
+  try{
+    show('Choose the pod in the list…');
+    dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'BlazePod'},{namePrefix:'Blazepod'}],optionalServices:[UUID.uartS,UUID.colS,UUID.tapS]});
+    id=dev.id;const k=DB.keys.find(k=>k.id===DB.devMap[id]);
+    const prev=k?k.label:'unmapped';
+    const idLine='Chrome device ID: '+id+'\nPreviously saved as: '+prev+'\n';
+    log('conn-test device',id,'saved as',prev);
+    const onDrop=()=>{if(dropped===null&&t0)dropped=(now()-t0)/1000;};
+    dev.addEventListener('gattserverdisconnected',onDrop);
+    step='gatt.connect()';show(idLine+'Connecting…');
+    await dev.gatt.connect();t0=now();log('conn-test gatt connected');
+    const end=t0+20000;
+    while(dropped===null&&now()<end){show(idLine+'Connected. Watching… '+Math.floor((now()-t0)/1000)+' s of 20');await wait(250);}
+    dev.removeEventListener('gattserverdisconnected',onDrop);
+    let res;
+    if(dropped!==null){res=`disconnected after ${dropped.toFixed(1)} seconds`;log('conn-test dropped after',dropped.toFixed(1)+'s');}
+    else{res='still connected at 20 seconds';log('conn-test still connected at 20 s; disconnecting (test cleanup)');try{dev.gatt.disconnect();}catch(e){}}
+    show(idLine+'Result: '+(dropped!==null?'Disconnected after '+dropped.toFixed(1)+' seconds.':'Still connected at 20 seconds. (Disconnected on purpose: test cleanup.)')+'\n\nCopy this line back:\nphysical label ___ | '+id+' | previously saved as '+prev+' | '+res);
+  }catch(e){
+    if(e.name==='NotFoundError'&&step==='requestDevice'){show('Cancelled: no pod chosen.');}
+    else show('Failed in '+step+': '+e.name+(e.message?' - '+e.message:'')+(id?'\nChrome device ID: '+id:''));
+    log('conn-test failed in',step,e.name,e.message);
+    try{dev&&dev.gatt.connected&&dev.gatt.disconnect();}catch(x){}
+  }finally{ctBusy=false;$('#ctBtn').disabled=false;}
+};
 $('#diagBtn').onclick=async()=>{
   if(!hasBT()){toast('No Bluetooth in this browser');return;}
   const DI='0000180a-0000-1000-8000-00805f9b34fb',BAT='0000180f-0000-1000-8000-00805f9b34fb',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
