@@ -291,7 +291,7 @@ let busy=false;
 async function connectFlow(all){
   if(!hasBT()){toast('This browser has no Bluetooth access. On iPhone use Bluefy; on a Mac use Chrome.',6000);return;}
   if(busy)return;busy=true;setWiz('Choose a pod in the list…');
-  try{const dev=await requestDev(all);await connectDevice(dev);}catch(e){log('connect failed:',e.name,e.message);if(e.name!=='NotFoundError')toast('Connect failed: '+e.message,5000);}
+  try{const dev=await requestDev(all);await connectDevice(dev);}catch(e){log('connect failed:',e.name,e.message);if(e.name!=='NotFoundError')toast(e.message,12000);}
   finally{busy=false;setWiz('');renderPods();}
 }
 async function connectDevice(dev,existing){
@@ -308,19 +308,18 @@ async function connectDevice(dev,existing){
     const used=new Set(slots.filter(p=>p&&p.connected&&p!==pod).map(p=>DB.devMap[p.id]));
     const known=DB.keys.find(k=>k.id===DB.devMap[dev.id]);
     const taken=new Set(Object.entries(DB.devMap).filter(([d,id])=>d!==dev.id&&DB.keys.some(k=>k.id===id&&k.ok)).map(([d,id])=>id));
-    const cands=[...(known?[known]:[]),...DB.keys.filter(k=>k!==known&&!used.has(k.id)&&!taken.has(k.id)),...DB.keys.filter(k=>k!==known&&!used.has(k.id)&&taken.has(k.id))];
-    if(!cands.length){$('#keysBox').open=true;throw new Error('No saved pod keys. Add your pods’ codes under “Pod keys” first.');}
-    let ok=false;
-    for(const k of cands){
-      setWiz(`Unlocking with “${k.label}”…`);
-      const kb=parseHex(k.hex);log('trying key',k.label,hex(kb.slice(-5)));
-      if(!dev.gatt.connected)await pod.open(kb);else await pod.auth(kb);
-      if(known===k&&k.ok){ok=true;break;}
-      setWiz(`Confirming “${k.label}” — hold on, about 12 s…`);
-      if(await holdCheck(pod,12000)){DB.devMap[dev.id]=k.id;k.ok=true;save();ok=true;break;}
-      log('key rejected',k.label);
-      if(k!==cands[cands.length-1]){setWiz('That code didn\u2019t fit \u2014 letting the pod reset before the next one (8 s)…');log('cooling down 8s');await wait(8000);}
-    }
+    DB.rej=DB.rej||{};const rej=new Set(DB.rej[dev.id]||[]);
+    const fresh=DB.keys.filter(k=>k!==known&&!used.has(k.id)&&!taken.has(k.id)&&!rej.has(k.id));
+    if(!known&&!fresh.length){DB.rej[dev.id]=[];save();throw new Error('This pod refused every unused code. Reset it on the charger and tap Connect again \u2014 the app will start over.');}
+    const k=known||fresh[0];let ok=false;
+    const kb=parseHex(k.hex);log('trying key',k.label,hex(kb.slice(-5)),known?'(remembered)':`(${fresh.length} untried left)`);
+    setWiz(`Unlocking with \u201c${k.label}\u201d…`);
+    if(!dev.gatt.connected)await pod.open(kb);else await pod.auth(kb);
+    if(known&&k.ok)ok=true;
+    else{setWiz(`Checking \u201c${k.label}\u201d \u2014 about 12 s…`);
+      if(await holdCheck(pod,12000)){DB.devMap[dev.id]=k.id;k.ok=true;delete DB.rej[dev.id];save();ok=true;}
+      else{log('key rejected',k.label);(DB.rej[dev.id]=DB.rej[dev.id]||[]).push(k.id);if(known)delete DB.devMap[dev.id];save();
+        throw new Error(`That pod isn\u2019t \u201c${k.label}\u201d. Put it on the charger until it flashes, lift it off, then tap Connect a pod and pick it again \u2014 the app will try the next code.`);}}
     if(!ok)throw new Error('None of the saved keys unlocked this pod. Check its code in nRF Connect.');
   }
   pod.listen();
