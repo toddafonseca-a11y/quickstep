@@ -307,7 +307,8 @@ async function connectDevice(dev,existing){
   }else{
     const used=new Set(slots.filter(p=>p&&p.connected&&p!==pod).map(p=>DB.devMap[p.id]));
     const known=DB.keys.find(k=>k.id===DB.devMap[dev.id]);
-    const cands=[...(known?[known]:[]),...DB.keys.filter(k=>k!==known&&!used.has(k.id))];
+    const taken=new Set(Object.entries(DB.devMap).filter(([d,id])=>d!==dev.id&&DB.keys.some(k=>k.id===id&&k.ok)).map(([d,id])=>id));
+    const cands=[...(known?[known]:[]),...DB.keys.filter(k=>k!==known&&!used.has(k.id)&&!taken.has(k.id)),...DB.keys.filter(k=>k!==known&&!used.has(k.id)&&taken.has(k.id))];
     if(!cands.length){$('#keysBox').open=true;throw new Error('No saved pod keys. Add your pods’ codes under “Pod keys” first.');}
     let ok=false;
     for(const k of cands){
@@ -318,6 +319,7 @@ async function connectDevice(dev,existing){
       setWiz(`Confirming “${k.label}” — hold on, about 12 s…`);
       if(await holdCheck(pod,12000)){DB.devMap[dev.id]=k.id;k.ok=true;save();ok=true;break;}
       log('key rejected',k.label);
+      if(k!==cands[cands.length-1]){setWiz('That code didn\u2019t fit \u2014 letting the pod reset before the next one (8 s)…');log('cooling down 8s');await wait(8000);}
     }
     if(!ok)throw new Error('None of the saved keys unlocked this pod. Check its code in nRF Connect.');
   }
