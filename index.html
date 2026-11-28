@@ -248,12 +248,15 @@ function wire(c,ot){const k=S().bright/100;const [r,g,b]=c.map(v=>Math.round(v*k
 let slots=[null,null,null,null]; let tapHook=null;
 class BlePod{
   constructor(dev){this.dev=dev;this.id=dev.id;this.name=dev.name||'BlazePod';this.q=Promise.resolve();this.connected=false;this.sim=false;
-    dev.addEventListener('gattserverdisconnected',()=>{const was=this.connected;this.connected=false;this.onDisc&&this.onDisc();if(was){log('disconnected',this.name);renderPods();toast(`${this.label()} disconnected`);}});}
+    dev.addEventListener('gattserverdisconnected',()=>{const was=this.connected;this.connected=false;log('disconnected',this.name,this.authAt?((now()-this.authAt)/1000).toFixed(1)+'s after unlock code':'');this.onDisc&&this.onDisc();if(was){renderPods();toast(`${this.label()} disconnected`);}});}
   label(){const k=DB.keys.find(k=>k.id===DB.devMap[this.id]);return k?k.label:this.name;}
-  async open(){const s=await this.dev.gatt.connect();this.rx=await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx);
-    this.colC=await (await s.getPrimaryService(UUID.colS)).getCharacteristic(UUID.col);this.tapC=await (await s.getPrimaryService(UUID.tapS)).getCharacteristic(UUID.tap);}
-  async auth(mfr){const p=authPayload(mfr);log('auth',this.name,hex(p));if(this.rx.writeValueWithResponse)await this.rx.writeValueWithResponse(p);else await this.rx.writeValue(p);}
-  async listen(){if(this._lis&&this._lisC)this._lisC.removeEventListener('characteristicvaluechanged',this._lis);this._lis=e=>{const v=e.target.value;if(!v||v.byteLength<1)return;const st=v.getUint8(0),ms=v.byteLength>=5?v.getUint32(1,true):0;routeTap(this,st,ms);};this._lisC=this.tapC;this.tapC.addEventListener('characteristicvaluechanged',this._lis);await this.tapC.startNotifications();this.connected=true;}
+  async open(mfr){const t0=now();const s=await this.dev.gatt.connect();log('gatt connected',Math.round(now()-t0)+'ms');this.rx=await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx);
+    if(mfr)await this.auth(mfr);
+    this.tapC=await (await s.getPrimaryService(UUID.tapS)).getCharacteristic(UUID.tap);await this.subscribe();
+    this.colC=await (await s.getPrimaryService(UUID.colS)).getCharacteristic(UUID.col);log('services ready',Math.round(now()-t0)+'ms');}
+  async auth(mfr){const p=authPayload(mfr);const t=now();if(this.rx.writeValueWithResponse)await this.rx.writeValueWithResponse(p);else await this.rx.writeValue(p);this.authAt=now();log('unlock code sent',hex(p),Math.round(this.authAt-t)+'ms');}
+  async subscribe(){if(this._lis&&this._lisC)this._lisC.removeEventListener('characteristicvaluechanged',this._lis);this._lis=e=>{const v=e.target.value;if(!v||v.byteLength<1)return;const st=v.getUint8(0),ms=v.byteLength>=5?v.getUint32(1,true):0;log('tap',hex(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)));routeTap(this,st,ms);};this._lisC=this.tapC;this.tapC.addEventListener('characteristicvaluechanged',this._lis);await this.tapC.startNotifications();}
+  listen(){this.connected=true;}
   color(c,ot=false){const b=wire(c,ot),ch=this.colC;if(!ch||!this.connected)return Promise.resolve();
     this.q=this.q.then(()=>ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(b):(ch.writeValueWithResponse?ch.writeValueWithResponse(b):ch.writeValue(b))).catch(e=>log('write err',e.message));return this.q;}
   disconnect(){try{this.dev.gatt.disconnect();}catch(e){}}
@@ -300,7 +303,7 @@ async function connectDevice(dev,existing){
     log('ad data',hex(mfr));let k=DB.keys.find(k=>hex(parseHex(k.hex).slice(-5))===hex(mfr.slice(-5)));
     if(!k){k={id:'k'+Date.now(),label:'Auto '+(DB.keys.length+1),hex:hex(mfr),ok:true};DB.keys.push(k);}
     DB.devMap[dev.id]=k.id;k.ok=true;save();
-    setWiz('Unlocking…');await pod.open();await pod.auth(mfr);
+    setWiz('Unlocking…');await pod.open(mfr);
   }else{
     const used=new Set(slots.filter(p=>p&&p.connected&&p!==pod).map(p=>DB.devMap[p.id]));
     const known=DB.keys.find(k=>k.id===DB.devMap[dev.id]);
@@ -309,8 +312,8 @@ async function connectDevice(dev,existing){
     let ok=false;
     for(const k of cands){
       setWiz(`Unlocking with “${k.label}”…`);
-      if(!dev.gatt.connected)await pod.open();
-      await pod.auth(parseHex(k.hex));
+      const kb=parseHex(k.hex);log('trying key',k.label,hex(kb.slice(-5)));
+      if(!dev.gatt.connected)await pod.open(kb);else await pod.auth(kb);
       if(known===k&&k.ok){ok=true;break;}
       setWiz(`Confirming “${k.label}” — hold on, about 12 s…`);
       if(await holdCheck(pod,12000)){DB.devMap[dev.id]=k.id;k.ok=true;save();ok=true;break;}
@@ -318,7 +321,7 @@ async function connectDevice(dev,existing){
     }
     if(!ok)throw new Error('None of the saved keys unlocked this pod. Check its code in nRF Connect.');
   }
-  await pod.listen();
+  pod.listen();
   if(!existing){const i=slots.findIndex(p=>!p||!p.connected);slots[i<0?0:i]=pod;}
   log('connected',pod.label());
   for(let i=0;i<2;i++){await pod.color(COL.go);await wait(180);await pod.color(COL.off);await wait(150);}
