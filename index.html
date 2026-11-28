@@ -137,7 +137,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     <div id="slotList"></div>
     <div class="row" style="margin-top:10px"><button class="btn go" id="connectBtn" type="button">Connect a pod</button><button class="btn ghost" id="posBtn" type="button">Set positions</button><button class="btn ghost" id="discBtn" type="button">Disconnect all</button></div>
     <div id="wizard" class="msg" style="font-weight:600;margin-top:10px"></div>
-    <details style="margin-top:8px"><summary>Pod not showing up?</summary><p class="mute">Close the official BlazePod app completely (pods talk to one device at a time). Wake the pod by pressing it. If the list is still empty, try showing every Bluetooth device.</p><button class="btn sm ghost" id="allBtn" type="button">Show all Bluetooth devices</button></details>
+    <details style="margin-top:8px"><summary>Pod not showing up?</summary><p class="mute">Close the official BlazePod app completely (pods talk to one device at a time). Wake the pod by pressing it. If the list is still empty, try showing every Bluetooth device.</p><button class="btn sm ghost" id="allBtn" type="button">Show all Bluetooth devices</button> <button class="btn sm ghost" id="diagBtn" type="button">Run diagnostics</button></details>
   </div>
   <div class="card" id="simCard"><p style="margin:0">Practice mode draws four pads on screen. Tap them with a finger to try every drill without the pods.</p></div>
   <div class="card">
@@ -649,7 +649,37 @@ function renderTrainPodsLine(){const t=$('#todayPods');if(t)t.textContent=DB.mod
 $('#kAdd').onclick=()=>{const h=$('#kHex').value.trim();if(!parseHex(h)){toast('Paste the Manufacturer Data value (at least 10 hex characters)');return;}
   if(DB.keys.some(k=>hex(parseHex(k.hex).slice(-5))===hex(parseHex(h).slice(-5)))){toast('That code is already saved');return;}
   DB.keys.push({id:'k'+Date.now(),label:$('#kLabel').value.trim()||`Pod ${String.fromCharCode(65+DB.keys.length)}`,hex:h,ok:false});save();$('#kHex').value='';$('#kLabel').value='';renderPods();};
-$('#connectBtn').onclick=()=>connectFlow(false);$('#allBtn').onclick=()=>connectFlow(true);
+$('#connectBtn').onclick=()=>connectFlow(false);
+$('#diagBtn').onclick=async()=>{
+  if(!hasBT()){toast('No Bluetooth in this browser');return;}
+  const DI='0000180a-0000-1000-8000-00805f9b34fb',BAT='0000180f-0000-1000-8000-00805f9b34fb',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  const ch={'00002a29-0000-1000-8000-00805f9b34fb':'maker','00002a24-0000-1000-8000-00805f9b34fb':'model','00002a26-0000-1000-8000-00805f9b34fb':'firmware','00002a27-0000-1000-8000-00805f9b34fb':'hardware','00002a28-0000-1000-8000-00805f9b34fb':'software','00002a19-0000-1000-8000-00805f9b34fb':'battery'};
+  $('#log').closest('details').open=true;log('--- diagnostics start ---');
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'BlazePod'},{namePrefix:'Blazepod'}],optionalServices:[UUID.uartS,UUID.colS,UUID.tapS,DI,BAT]});
+    log('device',dev.name,dev.id);let t0=0;
+    dev.addEventListener('gattserverdisconnected',()=>log('DIAG disconnected',((now()-t0)/1000).toFixed(1)+'s after code'));
+    const open=async()=>{const s=await dev.gatt.connect();
+      try{const ss=await s.getPrimaryServices();log('services',ss.map(x=>x.uuid.slice(0,8)).join(' '));
+        for(const sv of ss){try{const cs=await sv.getCharacteristics();log('  '+sv.uuid.slice(0,8),cs.map(c=>c.uuid.slice(0,8)+'['+Object.entries({r:'read',w:'write',n:'notify',i:'indicate',wn:'writeWithoutResponse'}).filter(([k,v])=>c.properties[v]).map(([k])=>k).join('')+']').join(' '));
+          for(const c of cs){if(ch[c.uuid]&&c.properties.read){try{const v=await c.readValue();const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);log('  '+ch[c.uuid]+':',ch[c.uuid]==='battery'?b[0]+'%':new TextDecoder().decode(b)+' ('+hex(b)+')');}catch(e){log('  read fail',ch[c.uuid],e.message);}}
+            if(c.properties.notify||c.properties.indicate){try{c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;log('NOTIFY '+c.uuid.slice(0,8),hex(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)));});await c.startNotifications();}catch(e){log('  notify fail',c.uuid.slice(0,8),e.message);}}}
+        }catch(e){log('  chars fail',sv.uuid.slice(0,8),e.message);}}}catch(e){log('services fail',e.message);}
+      return s;};
+    let s=await open();await wait(1500);
+    for(const k of DB.keys){
+      if(!dev.gatt.connected){s=await open();}
+      const rx=await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx);
+      const p=authPayload(parseHex(k.hex));log('DIAG sending',k.label,hex(p));t0=now();
+      await rx.writeValueWithResponse(p);
+      for(let i=0;i<22&&dev.gatt.connected;i++)await wait(500);
+      if(dev.gatt.connected){log('DIAG STAYED CONNECTED with',k.label,'— this key works');break;}
+    }
+    try{dev.gatt.disconnect();}catch(e){}
+  }catch(e){log('diag error',e.name,e.message);}
+  log('--- diagnostics end ---');
+};
+$('#allBtn').onclick=()=>connectFlow(true);
 $('#discBtn').onclick=()=>{slots.forEach(p=>p&&!p.sim&&p.disconnect());slots=[null,null,null,null];renderPods();};
 $$('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 $('#posBtn').onclick=async()=>{
