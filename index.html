@@ -138,7 +138,8 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     <div class="row" style="margin-top:10px"><button class="btn go" id="connectBtn" type="button">Connect a pod</button><button class="btn ghost" id="posBtn" type="button">Set positions</button><button class="btn ghost" id="discBtn" type="button">Disconnect all</button></div>
     <div id="wizard" class="msg" style="font-weight:600;margin-top:10px"></div>
     <details style="margin-top:8px"><summary>Pod not showing up?</summary><p class="mute">Close the official BlazePod app completely (pods talk to one device at a time). Wake the pod by pressing it. If the list is still empty, try showing every Bluetooth device.</p><button class="btn sm ghost" id="allBtn" type="button">Show all Bluetooth devices</button> <button class="btn sm ghost" id="diagBtn" type="button">Run diagnostics</button></details>
-    <div style="margin-top:14px;border-top:1px solid var(--line,#2a3138);padding-top:12px"><div style="font-weight:600">Identify a pod</div><p class="mute" style="margin:4px 0 8px">Connects with no unlock code, writes nothing and subscribes to nothing, and just watches the link for 20 seconds.</p><button class="btn sm ghost" id="ctBtn" type="button">Connection test (20 seconds)</button><div class="row" style="margin-top:10px"><select id="ctKey" class="btn sm ghost" style="max-width:60%"></select><button class="btn sm ghost" id="ctKeyBtn" type="button">Test with this code (20 s)</button></div><p class="mute" style="margin:4px 0 0">Sends that one saved code, nothing else. If the pod stays connected, the app saves the match. Put the pod on the charger until it flashes, then lift it off, before each try.</p><div id="ctOut" class="msg" style="margin-top:8px;white-space:pre-wrap;word-break:break-all;user-select:text"></div></div>
+    <div style="margin-top:14px;border-top:1px solid var(--line,#2a3138);padding-top:12px"><div style="font-weight:600">Identify a pod</div><p class="mute" style="margin:4px 0 8px">Connects with no unlock code, writes nothing and subscribes to nothing, and just watches the link for 20 seconds.</p><button class="btn sm ghost" id="ctBtn" type="button">Connection test (20 seconds)</button><div class="row" style="margin-top:10px"><select id="ctKey" class="btn sm ghost" style="max-width:60%"></select><button class="btn sm ghost" id="ctKeyBtn" type="button">Test with this code (20 s)</button></div><p class="mute" style="margin:4px 0 0">Sends that one saved code, nothing else. If the pod stays connected, the app saves the match. Put the pod on the charger until it flashes, then lift it off, before each try.</p><div style="margin-top:14px;font-weight:600">Advertisement probe</div><p class="mute" style="margin:4px 0 8px">For phones: checks which Bluetooth scanning features this browser offers and lists the BlazePod advertisements it can actually see for 10 seconds. Writes nothing.</p><button class="btn sm ghost" id="advBtn" type="button">Run advertisement probe</button><div id="advOut" class="msg" style="margin-top:8px;white-space:pre-wrap;word-break:break-all;user-select:text"></div>
+    <div id="ctOut" class="msg" style="margin-top:8px;white-space:pre-wrap;word-break:break-all;user-select:text"></div></div>
   </div>
   <div class="card" id="simCard"><p style="margin:0">Practice mode draws four pads on screen. Tap them with a finger to try every drill without the pods.</p></div>
   <div class="card">
@@ -657,6 +658,37 @@ $('#kAdd').onclick=()=>{const h=$('#kHex').value.trim();if(!parseHex(h)){toast('
   if(DB.keys.some(k=>hex(parseHex(k.hex).slice(-5))===hex(parseHex(h).slice(-5)))){toast('That code is already saved');return;}
   DB.keys.push({id:'k'+Date.now(),label:$('#kLabel').value.trim()||`Pod ${String.fromCharCode(65+DB.keys.length)}`,hex:h,ok:false});save();$('#kHex').value='';$('#kLabel').value='';renderPods();};
 $('#connectBtn').onclick=()=>connectFlow(false);
+let advBusy=false;
+$('#advBtn').onclick=async()=>{
+  if(advBusy)return;const out=$('#advOut');const L=[];const add=t=>{L.push(t);out.textContent=L.join('\n');log('adv-probe',t);};
+  const nb=navigator.bluetooth;if(!nb){add('navigator.bluetooth: NO (this browser has no Web Bluetooth)');return;}
+  advBusy=true;$('#advBtn').disabled=true;$('#log').closest('details').open=true;
+  try{
+    add('UA: '+navigator.userAgent);
+    add('requestLEScan: '+typeof nb.requestLEScan);
+    add('navigator.bluetooth.watchAdvertisements: '+typeof nb.watchAdvertisements);
+    add('BluetoothDevice.watchAdvertisements: '+typeof (window.BluetoothDevice&&BluetoothDevice.prototype&&BluetoothDevice.prototype.watchAdvertisements));
+    const seen=new Map();let n=0,mfrN=0;
+    const onAd=ev=>{n++;const d=ev.device||{};const id=d.id||'(no id)';let m=[];
+      try{const md=ev.manufacturerData;if(md){const f=(dv,k)=>{try{const u=new Uint8Array(dv.buffer?dv.buffer:dv,dv.byteOffset||0,dv.byteLength);m.push('0x'+Number(k).toString(16).toUpperCase()+':'+hex(u));}catch(e){m.push('0x'+Number(k).toString(16)+':(unreadable)');}};
+        if(typeof md.forEach==='function')md.forEach(f);else Object.keys(md).forEach(k=>f(md[k],k));}}catch(e){m.push('err '+e.message);}
+      if(m.length)mfrN++;const key=id+' '+(d.name||'');const prev=seen.get(key);seen.set(key,{count:(prev?prev.count:0)+1,m:m.length?m.join(' '):(prev?prev.m:'no manufacturer data')});};
+    nb.addEventListener('advertisementreceived',onAd);
+    let handles=[];
+    if(nb.requestLEScan){try{const sc=await nb.requestLEScan({acceptAllAdvertisements:true});add('requestLEScan: started');handles.push(sc);}catch(e){add('requestLEScan failed: '+e.name+' '+e.message);}}
+    if(nb.watchAdvertisements){try{const r=await nb.watchAdvertisements({});add('navigator.bluetooth.watchAdvertisements: returned '+(r===undefined?'undefined':typeof r));
+      if(r&&typeof r.addEventListener==='function'){r.addEventListener('advertisementreceived',onAd);handles.push(r);}}catch(e){add('navigator.bluetooth.watchAdvertisements failed: '+e.name+' '+e.message);}}
+    add('Listening for 10 seconds…');await wait(10000);
+    nb.removeEventListener('advertisementreceived',onAd);
+    try{handles.forEach(h=>{h.stop&&h.stop();});}catch(e){}
+    add('Advertisement events received: '+n+' ('+mfrN+' with manufacturer data)');
+    if(!seen.size)add('No devices seen. This browser does not give pages advertisement data, or the scan was blocked.');
+    seen.forEach((v,k)=>add(k+'  x'+v.count+'  '+v.m));
+    const bz=[...seen.entries()].filter(([k,v])=>/BlazePod/i.test(k)||/0x9D7/i.test(v.m));
+    add(bz.length?'RESULT: BlazePod advertisements visible: YES':'RESULT: BlazePod advertisements visible: NO (pods awake and nearby?)');
+  }catch(e){add('probe failed: '+e.name+' '+e.message);}
+  finally{advBusy=false;$('#advBtn').disabled=false;}
+};
 let ctBusy=false;
 async function ctRun(key){
   const out=$('#ctOut');const show=t=>{out.textContent=t;};
