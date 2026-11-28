@@ -254,6 +254,9 @@ function wire(c,ot){const k=S().bright/100;const [r,g,b]=c.map(v=>Math.round(v*k
 
 /* ================= pods ================= */
 let slots=[null,null,null,null]; let tapHook=null;
+// Some Bluetooth bridges (iPhone Safari extension) intermittently fail a call with "sendNativeMessage". Retry briefly, and name the step that failed.
+async function nat(label,fn){let last;for(let i=0;i<4;i++){try{return await fn();}catch(e){last=e;const m=String(e&&e.message||e);if(!/sendNativeMessage|SFErrorDomain/i.test(m))break;log('retry',label,'('+(i+1)+')');await new Promise(r=>setTimeout(r,200+i*200));}}
+  const err=new Error(label+': '+String(last&&last.message||last));err.name=(last&&last.name)||'Error';throw err;}
 class BlePod{
   constructor(dev){this.dev=dev;this.id=dev.id;this.name=dev.name||'BlazePod';this.q=Promise.resolve();this.connected=false;this.sim=false;
     // One live listener per device: wrapping the same device again retires the previous wrapper's listener first.
@@ -262,15 +265,15 @@ class BlePod{
     dev.addEventListener('gattserverdisconnected',h);
     dev._qsOff=()=>{dev.removeEventListener('gattserverdisconnected',h);dev._qsOff=null;this.dead=true;};}
   label(){const k=DB.keys.find(k=>k.id===DB.devMap[this.id]);return k?k.label:this.name;}
-  async open(mfr){const t0=now();const s=await this.dev.gatt.connect();log('gatt connected',Math.round(now()-t0)+'ms');this.rx=await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx);
+  async open(mfr){const t0=now();const s=await nat('gatt connect',()=>this.dev.gatt.connect());log('gatt connected',Math.round(now()-t0)+'ms');this.rx=await nat('UART service',async()=>await (await s.getPrimaryService(UUID.uartS)).getCharacteristic(UUID.uartRx));
     if(mfr)await this.auth(mfr);
-    this.tapC=await (await s.getPrimaryService(UUID.tapS)).getCharacteristic(UUID.tap);await this.subscribe();
-    this.colC=await (await s.getPrimaryService(UUID.colS)).getCharacteristic(UUID.col);log('services ready',Math.round(now()-t0)+'ms');}
-  async auth(mfr){const p=authPayload(mfr);const t=now();if(this.rx.writeValueWithResponse)await this.rx.writeValueWithResponse(p);else await this.rx.writeValue(p);this.authAt=now();log('unlock code sent',hex(p),Math.round(this.authAt-t)+'ms');}
+    this.tapC=await nat('tap service',async()=>await (await s.getPrimaryService(UUID.tapS)).getCharacteristic(UUID.tap));await nat('tap notifications',()=>this.subscribe());
+    this.colC=await nat('colour service',async()=>await (await s.getPrimaryService(UUID.colS)).getCharacteristic(UUID.col));log('services ready',Math.round(now()-t0)+'ms');}
+  async auth(mfr){const p=authPayload(mfr);const t=now();await nat('unlock write',async()=>{if(this.rx.writeValueWithResponse)await this.rx.writeValueWithResponse(p);else await this.rx.writeValue(p);});this.authAt=now();log('unlock code sent',hex(p),Math.round(this.authAt-t)+'ms');}
   async subscribe(){if(this._lis&&this._lisC)this._lisC.removeEventListener('characteristicvaluechanged',this._lis);this._lis=e=>{const v=e.target.value;if(!v||v.byteLength<1)return;const st=v.getUint8(0),ms=v.byteLength>=5?v.getUint32(1,true):0;log('tap',hex(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)));routeTap(this,st,ms);};this._lisC=this.tapC;this.tapC.addEventListener('characteristicvaluechanged',this._lis);await this.tapC.startNotifications();}
   listen(){this.connected=true;}
   color(c,ot=false){const b=wire(c,ot),ch=this.colC;if(!ch||!this.connected)return Promise.resolve();
-    this.q=this.q.then(()=>ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(b):(ch.writeValueWithResponse?ch.writeValueWithResponse(b):ch.writeValue(b))).catch(e=>log('write err',e.message));return this.q;}
+    this.q=this.q.then(()=>nat('colour write',()=>ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(b):(ch.writeValueWithResponse?ch.writeValueWithResponse(b):ch.writeValue(b)))).catch(e=>log('write err',e.message));return this.q;}
   disconnect(){try{this.dev.gatt.disconnect();}catch(e){}}
 }
 class SimPod{
